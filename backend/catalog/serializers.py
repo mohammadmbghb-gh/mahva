@@ -1,0 +1,260 @@
+from django.db.models import Avg
+from rest_framework import serializers
+from .models import (
+    Brand,
+    Category,
+    Product,
+    ProductImage,
+    ProductVariant,
+    Review,
+    SkinConcern,
+    SkinTypeTag,
+    WishlistItem,
+)
+
+
+class CategoryChildSerializer(serializers.ModelSerializer):
+    products_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Category
+        fields = ['id', 'name', 'slug', 'icon', 'image_url', 'is_featured', 'sort_order', 'products_count']
+
+    def get_products_count(self, obj) -> int:
+        return obj.products.filter(is_active=True).count()
+
+
+class CategorySerializer(serializers.ModelSerializer):
+    children = serializers.SerializerMethodField()
+    products_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Category
+        fields = [
+            'id', 'name', 'slug', 'parent', 'icon', 'image_url',
+            'is_featured', 'sort_order', 'products_count', 'children',
+        ]
+
+    def get_children(self, obj):
+        qs = obj.children.all().order_by('sort_order', 'id')
+        return CategorySerializer(qs, many=True).data
+
+    def get_products_count(self, obj) -> int:
+        child_ids = list(obj.children.values_list('id', flat=True))
+        grandchild_ids = list(Category.objects.filter(parent_id__in=child_ids).values_list('id', flat=True))
+        all_ids = [obj.id, *child_ids, *grandchild_ids]
+        return Product.objects.filter(category_id__in=all_ids, is_active=True).count()
+
+
+class BrandSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Brand
+        fields = ['id', 'name', 'slug', 'country', 'logo_url', 'is_featured']
+
+
+class SkinTypeTagSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SkinTypeTag
+        fields = ['id', 'code', 'name', 'slug']
+
+
+class SkinConcernSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SkinConcern
+        fields = ['id', 'name', 'slug']
+
+
+class ProductVariantSerializer(serializers.ModelSerializer):
+    effective_price = serializers.IntegerField(read_only=True)
+    discount_percent = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = ProductVariant
+        fields = [
+            'id', 'title', 'color_name', 'color_hex', 'volume',
+            'sku', 'price', 'discount_price', 'effective_price',
+            'discount_percent', 'stock', 'is_default',
+        ]
+
+
+class ProductImageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductImage
+        fields = ['id', 'image_url', 'alt_text', 'is_primary', 'sort_order']
+
+
+class ReviewSerializer(serializers.ModelSerializer):
+    user_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Review
+        fields = ['id', 'user_name', 'rating', 'skin_type', 'comment', 'is_approved', 'created_at']
+        read_only_fields = ['id', 'user_name', 'is_approved', 'created_at']
+
+    def get_user_name(self, obj) -> str:
+        if obj.user.full_name:
+            return obj.user.full_name
+        p = obj.user.phone
+        return f'{p[:4]}***{p[-2:]}' if len(p) >= 7 else 'کاربر مهوا'
+
+
+class ProductListSerializer(serializers.ModelSerializer):
+    category_name = serializers.CharField(source='category.name', read_only=True)
+    category_slug = serializers.CharField(source='category.slug', read_only=True)
+    brand_name = serializers.CharField(source='brand.name', read_only=True)
+    brand_slug = serializers.CharField(source='brand.slug', read_only=True)
+    primary_image = serializers.SerializerMethodField()
+    default_variant = serializers.SerializerMethodField()
+    variants = ProductVariantSerializer(many=True, read_only=True)
+    skin_types = SkinTypeTagSerializer(many=True, read_only=True)
+    concerns = SkinConcernSerializer(many=True, read_only=True)
+    rating_avg = serializers.SerializerMethodField()
+    reviews_count = serializers.SerializerMethodField()
+    is_wishlisted = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Product
+        fields = [
+            'id', 'title', 'slug', 'category', 'category_name', 'category_slug',
+            'brand', 'brand_name', 'brand_slug', 'short_description', 'texture',
+            'is_featured', 'is_special_offer', 'sales_count',
+            'primary_image', 'default_variant', 'variants', 'skin_types', 'concerns',
+            'rating_avg', 'reviews_count', 'is_wishlisted',
+        ]
+
+    def get_primary_image(self, obj) -> str:
+        img = obj.images.filter(is_primary=True).first() or obj.images.first()
+        return img.image_url if img else ''
+
+    def get_default_variant(self, obj):
+        v = obj.variants.filter(is_default=True).first() or obj.variants.first()
+        return ProductVariantSerializer(v).data if v else None
+
+    def get_rating_avg(self, obj) -> float:
+        agg = obj.reviews.filter(is_approved=True).aggregate(avg=Avg('rating'))
+        return round(float(agg['avg'] or 4.8), 1)
+
+    def get_reviews_count(self, obj) -> int:
+        return obj.reviews.filter(is_approved=True).count()
+
+    def get_is_wishlisted(self, obj) -> bool:
+        request = self.context.get('request')
+        if not request or not request.user or not request.user.is_authenticated:
+            return False
+        return WishlistItem.objects.filter(user=request.user, product=obj).exists()
+
+
+class ProductDetailSerializer(ProductListSerializer):
+    images = ProductImageSerializer(many=True, read_only=True)
+    reviews = serializers.SerializerMethodField()
+    texture_display = serializers.CharField(source='get_texture_display', read_only=True)
+
+    class Meta(ProductListSerializer.Meta):
+        fields = ProductListSerializer.Meta.fields + [
+            'description', 'ingredients', 'how_to_use', 'texture_display',
+            'images', 'reviews', 'created_at',
+        ]
+
+    def get_reviews(self, obj):
+        qs = obj.reviews.filter(is_approved=True)
+        return ReviewSerializer(qs, many=True).data
+
+
+class AdminProductVariantInputSerializer(serializers.Serializer):
+    id = serializers.IntegerField(required=False)
+    title = serializers.CharField(max_length=120)
+    color_name = serializers.CharField(max_length=80, required=False, allow_blank=True, default='')
+    color_hex = serializers.CharField(max_length=16, required=False, allow_blank=True, default='')
+    volume = serializers.CharField(max_length=40, required=False, allow_blank=True, default='')
+    sku = serializers.CharField(max_length=64)
+    price = serializers.IntegerField(min_value=0)
+    discount_price = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+    stock = serializers.IntegerField(min_value=0, default=0)
+    is_default = serializers.BooleanField(default=False)
+
+
+class AdminProductImageInputSerializer(serializers.Serializer):
+    image_url = serializers.CharField(max_length=400)
+    alt_text = serializers.CharField(max_length=200, required=False, allow_blank=True, default='')
+    is_primary = serializers.BooleanField(default=False)
+
+
+class AdminProductSerializer(serializers.ModelSerializer):
+    variants = ProductVariantSerializer(many=True, read_only=True)
+    images = ProductImageSerializer(many=True, read_only=True)
+    category_name = serializers.CharField(source='category.name', read_only=True)
+    brand_name = serializers.CharField(source='brand.name', read_only=True)
+    variants_input = AdminProductVariantInputSerializer(many=True, write_only=True, required=False)
+    images_input = AdminProductImageInputSerializer(many=True, write_only=True, required=False)
+
+    class Meta:
+        model = Product
+        fields = [
+            'id', 'title', 'slug', 'category', 'category_name', 'brand', 'brand_name',
+            'short_description', 'description', 'ingredients', 'how_to_use', 'texture',
+            'skin_types', 'concerns', 'is_featured', 'is_special_offer', 'is_active',
+            'sales_count', 'created_at', 'variants', 'images', 'variants_input', 'images_input',
+        ]
+        read_only_fields = ['id', 'sales_count', 'created_at']
+
+    def create(self, validated_data):
+        variants_data = validated_data.pop('variants_input', [])
+        images_data = validated_data.pop('images_input', [])
+        skin_types = validated_data.pop('skin_types', [])
+        concerns = validated_data.pop('concerns', [])
+        product = Product.objects.create(**validated_data)
+        if skin_types:
+            product.skin_types.set(skin_types)
+        if concerns:
+            product.concerns.set(concerns)
+        for idx, v in enumerate(variants_data):
+            v_copy = dict(v)
+            v_copy.pop('id', None)
+            if idx == 0 and not any(x.get('is_default') for x in variants_data):
+                v_copy['is_default'] = True
+            ProductVariant.objects.create(product=product, **v_copy)
+        for idx, img in enumerate(images_data):
+            ProductImage.objects.create(product=product, sort_order=idx, **img)
+        return product
+
+    def update(self, instance, validated_data):
+        variants_data = validated_data.pop('variants_input', None)
+        images_data = validated_data.pop('images_input', None)
+        skin_types = validated_data.pop('skin_types', None)
+        concerns = validated_data.pop('concerns', None)
+
+        for attr, val in validated_data.items():
+            setattr(instance, attr, val)
+        instance.save()
+
+        if skin_types is not None:
+            instance.skin_types.set(skin_types)
+        if concerns is not None:
+            instance.concerns.set(concerns)
+        if variants_data is not None:
+            instance.variants.all().delete()
+            for idx, v in enumerate(variants_data):
+                v_copy = dict(v)
+                v_copy.pop('id', None)
+                if idx == 0 and not any(x.get('is_default') for x in variants_data):
+                    v_copy['is_default'] = True
+                ProductVariant.objects.create(product=instance, **v_copy)
+        if images_data is not None:
+            instance.images.all().delete()
+            for idx, img in enumerate(images_data):
+                ProductImage.objects.create(product=instance, sort_order=idx, **img)
+        return instance
+
+
+class AdminReviewSerializer(serializers.ModelSerializer):
+    product_title = serializers.CharField(source='product.title', read_only=True)
+    user_phone = serializers.CharField(source='user.phone', read_only=True)
+    user_name = serializers.CharField(source='user.full_name', read_only=True)
+
+    class Meta:
+        model = Review
+        fields = [
+            'id', 'product', 'product_title', 'user', 'user_phone', 'user_name',
+            'rating', 'skin_type', 'comment', 'is_approved', 'created_at',
+        ]
+        read_only_fields = ['id', 'product', 'user', 'created_at']

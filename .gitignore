@@ -1,0 +1,43 @@
+# تنظیمات آنتی‌گرویتی و دستیارهای کدنویسی هوش مصنوعی
+.antigravity/
+.agent/
+.agents/
+.gemini/
+.claude/
+.codex/
+.cursor/
+.windsurf/
+.playwright-mcp/
+*.playwright-mcp
+
+# تنظیمات ویرایشگرها و IDEها
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+*.swo
+*~
+
+# متغیرهای محیطی محرمانه و فایل‌های محلی در سطح ریشه
+.env
+.env.*
+!.env.example
+!.env.production.example
+*.local
+
+# فایل‌های سیستمی ویندوز و مک
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+._*
+
+# لاگ‌ها و پوشه‌های موقت در ریشه
+*.log
+logs/
+tmp/
+temp/

@@ -1,0 +1,26 @@
+# خروجی build و وابستگی‌ها — داخل image دوباره ساخته می‌شوند
+node_modules
+dist
+dist-ssr
+
+# کنترل نسخه و متادیتا
+.git
+.gitignore
+
+# فایل‌های env — نباید به build context/image نشت کنند
+.env
+.env.*
+
+# مستندات، اسکرین‌شات‌ها و ابزارهای توسعه (در image لازم نیستند)
+*.md
+*.png
+*.local
+.playwright-mcp
+.agents
+.codex
+.claude
+.vscode
+.idea
+
+# خود فایل‌های داکر (در build context لازم نیستند جز آن‌هایی که COPY می‌شوند)
+docker-compose.yml

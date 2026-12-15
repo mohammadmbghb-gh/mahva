@@ -1,0 +1,44 @@
+# لاگ‌ها و گزارش خطاها
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-debug.log*
+
+# وابستگی‌ها، بیلد و کش Vite
+node_modules/
+dist/
+dist-ssr/
+.vite/
+vite.config.ts.timestamp-*
+*.local
+
+# تایپ‌اسکریپت، تست (Vitest) و کش Linter
+*.tsbuildinfo
+.eslintcache
+coverage/
+.vitest/
+playwright-report/
+test-results/
+
+# متغیرهای محیطی (فایل‌های محرمانه هرگز کامیت نشوند)
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# ویرایشگرها، سیستم‌عامل و ابزارهای محلی
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.playwright-mcp
+.playwright-mcp/

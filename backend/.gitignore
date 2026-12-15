@@ -1,0 +1,79 @@
+# بایت‌کد و کش پایتون
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# محیط‌های مجازی پایتون
+venv/
+.venv/
+env/
+.env/
+ENV/
+env.bak/
+venv.bak/
+
+# متغیرهای محیطی و تنظیمات محلی جنگو
+.env
+.env.*
+!.env.example
+!.env.production.example
+local_settings.py
+*.local
+
+# دیتابیس محلی
+db.sqlite3
+db.sqlite3-journal
+*.sqlite
+*.sqlite3
+*.db
+
+# پوشه مدیا (فایل‌های آپلودی ایگنور می‌شوند اما خود پوشه با .gitkeep حفظ می‌شود)
+media/*
+!media/.gitkeep
+
+# خروجی جمع‌آوری فایل‌های استاتیک جنگو (collectstatic)
+staticfiles/
+
+# بیلد و بسته‌بندی پایتون
+build/
+dist/
+develop-eggs/
+eggs/
+.eggs/
+wheels/
+sdist/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# کش تست و ابزارهای کیفیت کد
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+*.cover
+.hypothesis/
+
+# لاگ‌ها و تسک‌های زمان‌بندی‌شده
+*.log
+logs/
+celerybeat-schedule
+celerybeat.pid
+
+# فایل‌های ترجمه کامپایل‌شده
+*.mo
+*.pot
+
+# فایل‌های ویرایشگر و سیستم‌عامل
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db

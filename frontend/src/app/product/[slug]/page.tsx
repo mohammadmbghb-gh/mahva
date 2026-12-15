@@ -1,0 +1,373 @@
+'use client'
+
+import React, { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { useParams } from 'next/navigation'
+import {
+  CheckCircle2,
+  Heart,
+  ShieldCheck,
+  ShoppingBag,
+  Star,
+  Truck,
+} from 'lucide-react'
+import {
+  apiRequest,
+  formatToman,
+  type ProductDetail,
+  type ProductVariant,
+} from '@/lib/api'
+import { useStore } from '@/context/StoreContext'
+import { ProductCard } from '@/components/ProductCard'
+
+export default function ProductDetailPage() {
+  const params = useParams<{ slug: string }>()
+  const slug = params.slug
+  const { addToCart, token, user, showToast } = useStore()
+
+  const [product, setProduct] = useState<ProductDetail | null>(null)
+  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null)
+  const [activeImage, setActiveImage] = useState('')
+  const [tab, setTab] = useState<'desc' | 'ingredients' | 'how' | 'reviews'>('desc')
+  const [wishlisted, setWishlisted] = useState(false)
+  const [qty, setQty] = useState(1)
+  const [loading, setLoading] = useState(true)
+
+  const [rating, setRating] = useState(5)
+  const [comment, setComment] = useState('')
+  const [submittingReview, setSubmittingReview] = useState(false)
+
+  useEffect(() => {
+    setLoading(true)
+    apiRequest<ProductDetail>(`catalog/products/${encodeURIComponent(slug)}/`, { token })
+      .then((data) => {
+        setProduct(data)
+        setSelectedVariant(data.default_variant || data.variants[0] || null)
+        setActiveImage(data.images[0]?.image_url || data.primary_image || '/media/mahva/products/serum.webp')
+        setWishlisted(data.is_wishlisted)
+      })
+      .catch(() => setProduct(null))
+      .finally(() => setLoading(false))
+  }, [slug, token])
+
+  const handleWishlist = async () => {
+    if (!product) return
+    if (!token) {
+      showToast('برای افزودن به علاقه‌مندی‌ها ابتدا وارد حساب کاربری شوید.')
+      return
+    }
+    try {
+      const res = await apiRequest<{ wishlisted: boolean }>('catalog/wishlist/toggle/', {
+        method: 'POST',
+        body: { product_id: product.id },
+        token,
+      })
+      setWishlisted(res.wishlisted)
+      showToast(res.wishlisted ? 'به لیست علاقه‌مندی‌ها اضافه شد.' : 'از لیست علاقه‌مندی‌ها حذف شد.')
+    } catch (err: any) {
+      showToast(err.message)
+    }
+  }
+
+  const handleReviewSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!product || !token || !comment.trim()) return
+    setSubmittingReview(true)
+    try {
+      const newRev = await apiRequest<any>(`catalog/products/${encodeURIComponent(product.slug)}/reviews/`, {
+        method: 'POST',
+        body: { rating, comment },
+        token,
+      })
+      setProduct({ ...product, reviews: [newRev, ...product.reviews], reviews_count: product.reviews_count + 1 })
+      setComment('')
+      showToast('نظر شما با موفقیت ثبت شد.')
+    } catch (err: any) {
+      showToast(err.message)
+    } finally {
+      setSubmittingReview(false)
+    }
+  }
+
+  if (loading) {
+    return <div className="mx-auto max-w-7xl px-4 py-12 text-center text-xs">در حال بارگذاری مشخصات محصول...</div>
+  }
+
+  if (!product) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-16 text-center space-y-3">
+        <h1 className="text-lg font-black">محصول مورد نظر یافت نشد</h1>
+        <Link href="/products" className="inline-block rounded-xl bg-[var(--mahva-primary)] px-4 py-2 text-xs font-bold text-white">
+          بازگشت به فروشگاه
+        </Link>
+      </div>
+    )
+  }
+
+  const v = selectedVariant
+  const hasDiscount = Boolean(v && v.discount_percent > 0)
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-6 space-y-8">
+      {/* Breadcrumb */}
+      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--mahva-muted)]">
+        <Link href="/" className="hover:text-[var(--mahva-primary)]">خانه</Link>
+        <span>/</span>
+        <Link href={`/category/${product.category_slug}`} className="hover:text-[var(--mahva-primary)]">{product.category_name}</Link>
+        <span>/</span>
+        <span className="font-semibold text-[var(--mahva-text)]">{product.title}</span>
+      </div>
+
+      {/* Main Product Box */}
+      <div className="grid grid-cols-1 gap-6 rounded-3xl border border-[var(--mahva-border)] bg-white p-5 lg:grid-cols-12">
+        {/* Gallery */}
+        <div className="lg:col-span-5 space-y-3">
+          <div className="relative aspect-square overflow-hidden rounded-2xl border border-[var(--mahva-border)] bg-[var(--mahva-surface)]">
+            <img src={activeImage} alt={product.title} className="h-full w-full object-cover" />
+            {hasDiscount && v && (
+              <span className="absolute top-3 right-3 rounded-full bg-[var(--mahva-danger)] px-3 py-1 text-xs font-bold text-white">
+                {v.discount_percent.toLocaleString('fa-IR')}٪ تخفیف
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Info & Variants */}
+        <div className="lg:col-span-4 space-y-4">
+          <div className="flex items-center gap-2 text-xs">
+            <Link href={`/products?brand=${product.brand_slug}`} className="rounded-lg bg-[var(--mahva-primary-light)] px-2.5 py-1 font-bold text-[var(--mahva-primary)]">
+              برند {product.brand_name}
+            </Link>
+            <span className="text-[var(--mahva-muted)]">بافت: {product.texture_display}</span>
+          </div>
+
+          <h1 className="text-lg font-black leading-7 text-[var(--mahva-text)]">{product.title}</h1>
+
+          <div className="flex items-center gap-4 text-xs text-[var(--mahva-muted)]">
+            <span className="flex items-center gap-1 font-bold text-amber-500">
+              <Star className="size-4 fill-amber-400 text-amber-400" />
+              {product.rating_avg.toLocaleString('fa-IR')}
+            </span>
+            <span>{product.reviews_count.toLocaleString('fa-IR')} دیدگاه کاربر</span>
+            <span>{product.sales_count.toLocaleString('fa-IR')} فروش موفق</span>
+          </div>
+
+          <p className="text-xs leading-6 text-[var(--mahva-muted)]">{product.short_description}</p>
+
+          {/* Variants Selector (رنگ/شید یا حجم) */}
+          {product.variants.length > 0 && (
+            <div className="space-y-2 border-t border-[var(--mahva-border)] pt-3">
+              <div className="text-xs font-bold">
+                انتخاب {product.variants.some((x) => x.color_hex) ? 'رنگ / شید' : 'حجم / مدل'}:{' '}
+                <span className="text-[var(--mahva-primary)]">{v?.title}</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {product.variants.map((item) => {
+                  const active = v?.id === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSelectedVariant(item)}
+                      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs transition cursor-pointer ${
+                        active
+                          ? 'border-[var(--mahva-primary)] bg-[var(--mahva-primary-light)] font-bold text-[var(--mahva-primary)]'
+                          : 'border-[var(--mahva-border)] hover:border-[var(--mahva-primary)]'
+                      }`}
+                    >
+                      {item.color_hex && (
+                        <span className="size-4 rounded-full border border-black/20" style={{ backgroundColor: item.color_hex }} />
+                      )}
+                      <span>{item.title}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Skin Types & Concerns */}
+          {(product.skin_types.length > 0 || product.concerns.length > 0) && (
+            <div className="space-y-2 border-t border-[var(--mahva-border)] pt-3 text-xs">
+              {product.skin_types.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[var(--mahva-muted)]">مناسب برای:</span>
+                  {product.skin_types.map((st) => (
+                    <span key={st.id} className="rounded-md bg-[var(--mahva-surface)] px-2 py-0.5 font-semibold text-[var(--mahva-primary)]">
+                      {st.name}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {product.concerns.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[var(--mahva-muted)]">کاربرد:</span>
+                  {product.concerns.map((c) => (
+                    <span key={c.id} className="rounded-md border border-[var(--mahva-border)] px-2 py-0.5 text-[11px]">
+                      {c.name}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Buy Box (الهام از باکس خرید انتخاب سنتر) */}
+        <div className="lg:col-span-3">
+          <div className="rounded-2xl border border-[var(--mahva-border)] bg-[var(--mahva-surface)] p-4 space-y-4">
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center gap-2 text-[var(--mahva-primary)] font-semibold">
+                <ShieldCheck className="size-4" />
+                <span>ضمانت اصالت و سلامت فیزیکی کالا</span>
+              </div>
+              <div className="flex items-center gap-2 text-[var(--mahva-muted)]">
+                <Truck className="size-4 text-[var(--mahva-primary)]" />
+                <span>ارسال رایگان برای خرید بالای ۳ میلیون تومان</span>
+              </div>
+              <div className="flex items-center gap-2 text-[var(--mahva-muted)]">
+                <CheckCircle2 className="size-4 text-[var(--mahva-primary)]" />
+                <span>{v && v.stock > 0 ? `موجود در انبار مهوا (${v.stock} عدد)` : 'ناموجود'}</span>
+              </div>
+            </div>
+
+            <div className="border-t border-[var(--mahva-border)] pt-3">
+              {hasDiscount && v && (
+                <div className="text-xs text-[var(--mahva-muted)] line-through">{formatToman(v.price)}</div>
+              )}
+              <div className="text-xl font-black text-[var(--mahva-primary)]">
+                {v ? formatToman(v.effective_price) : 'ناموجود'}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="flex items-center rounded-xl border border-[var(--mahva-border)] bg-white">
+                <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} className="px-3 py-2 text-sm font-bold cursor-pointer">-</button>
+                <span className="px-2 text-xs font-bold">{qty}</span>
+                <button type="button" onClick={() => setQty((q) => Math.min(v?.stock || 1, q + 1))} className="px-3 py-2 text-sm font-bold cursor-pointer">+</button>
+              </div>
+              <button
+                type="button"
+                disabled={!v || v.stock <= 0}
+                onClick={() => v && addToCart(product, v, qty)}
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--mahva-primary)] py-2.5 text-xs font-bold text-white hover:bg-[var(--mahva-primary-dark)] disabled:opacity-40 cursor-pointer"
+              >
+                <ShoppingBag className="size-4" />
+                <span>افزودن به سبد خرید</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleWishlist}
+              className={`flex w-full items-center justify-center gap-2 rounded-xl border py-2 text-xs font-semibold transition cursor-pointer ${
+                wishlisted
+                  ? 'border-rose-400 bg-rose-50 text-rose-600'
+                  : 'border-[var(--mahva-border)] bg-white text-[var(--mahva-text)] hover:border-[var(--mahva-primary)]'
+              }`}
+            >
+              <Heart className={`size-4 ${wishlisted ? 'fill-rose-500 text-rose-500' : ''}`} />
+              <span>{wishlisted ? 'موجود در علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Product Detail Tabs */}
+      <div className="rounded-3xl border border-[var(--mahva-border)] bg-white p-5 space-y-4">
+        <div className="flex flex-wrap gap-2 border-b border-[var(--mahva-border)] pb-3 text-xs">
+          {[
+            { id: 'desc', label: 'معرفی و توضیحات' },
+            { id: 'ingredients', label: 'ترکیبات مؤثر' },
+            { id: 'how', label: 'نحوه مصرف' },
+            { id: 'reviews', label: `دیدگاه مشتریان (${product.reviews.length})` },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id as any)}
+              className={`rounded-xl px-4 py-2 font-bold transition cursor-pointer ${
+                tab === t.id
+                  ? 'bg-[var(--mahva-primary)] text-white'
+                  : 'bg-[var(--mahva-surface)] text-[var(--mahva-text)] hover:bg-[var(--mahva-primary-light)]'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="text-xs leading-7 text-[var(--mahva-text)]">
+          {tab === 'desc' && <p>{product.description}</p>}
+          {tab === 'ingredients' && <p>{product.ingredients || 'ترکیبات استاندارد و ایمن مورد تایید متخصصین پوست.'}</p>}
+          {tab === 'how' && <p>{product.how_to_use || 'طبق دستورالعمل روی بسته‌بندی استفاده شود.'}</p>}
+          {tab === 'reviews' && (
+            <div className="space-y-5">
+              {user ? (
+                <form onSubmit={handleReviewSubmit} className="rounded-2xl bg-[var(--mahva-surface)] p-4 space-y-3">
+                  <div className="font-bold">ثبت دیدگاه جدید شما</div>
+                  <div className="flex items-center gap-3">
+                    <span>امتیاز:</span>
+                    <select value={rating} onChange={(e) => setRating(Number(e.target.value))} className="rounded-lg border border-[var(--mahva-border)] bg-white px-2 py-1">
+                      {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} ستاره</option>)}
+                    </select>
+                  </div>
+                  <textarea
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    placeholder="تجربه خود از این محصول را بنویسید..."
+                    rows={3}
+                    required
+                    className="w-full rounded-xl border border-[var(--mahva-border)] bg-white p-3 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    disabled={submittingReview}
+                    className="rounded-xl bg-[var(--mahva-primary)] px-4 py-2 font-bold text-white cursor-pointer"
+                  >
+                    {submittingReview ? 'در حال ثبت...' : 'ارسال دیدگاه'}
+                  </button>
+                </form>
+              ) : (
+                <div className="rounded-xl bg-[var(--mahva-surface)] p-3 text-xs">
+                  برای ثبت دیدگاه ابتدا <Link href="/auth" className="font-bold text-[var(--mahva-primary)] underline">وارد حساب کاربری</Link> شوید.
+                </div>
+              )}
+
+              <div className="space-y-3">
+                {product.reviews.map((r) => (
+                  <div key={r.id} className="rounded-2xl border border-[var(--mahva-border)] p-4 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold">{r.user_name}</span>
+                        {r.skin_type && (
+                          <span className="rounded bg-[var(--mahva-primary-light)] px-2 py-0.5 text-[10px] font-bold text-[var(--mahva-primary)]">
+                            {r.skin_type}
+                          </span>
+                        )}
+                      </div>
+                      <span className="font-bold text-amber-500">{r.rating} ★</span>
+                    </div>
+                    <p className="text-[var(--mahva-muted)]">{r.comment}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Related Products */}
+      {product.related_products?.length > 0 && (
+        <div className="space-y-4">
+          <h2 className="text-lg font-black">محصولات مشابه</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {product.related_products.slice(0, 4).map((rp) => (
+              <ProductCard key={rp.id} product={rp} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

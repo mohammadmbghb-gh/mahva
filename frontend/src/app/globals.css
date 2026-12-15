@@ -1,0 +1,41 @@
+@import url('https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css');
+@import "tailwindcss";
+
+/* ─── Mahva Central Theme Tokens (تغییر پالت کل سایت از همین‌جا) ─── */
+:root {
+  --mahva-bg: #ffffff;
+  --mahva-surface: #f6f8f5;
+  --mahva-surface-alt: #eef3ef;
+  --mahva-primary: #3a6b5c;
+  --mahva-primary-dark: #2a5145;
+  --mahva-primary-light: #e4ede9;
+  --mahva-accent: #d99b82;
+  --mahva-accent-dark: #b9755a;
+  --mahva-text: #1c2522;
+  --mahva-muted: #5f6f69;
+  --mahva-border: #dce5df;
+  --mahva-danger: #c84b31;
+}
+
+html {
+  direction: rtl;
+  font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+  background-color: var(--mahva-surface);
+  color: var(--mahva-text);
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--mahva-surface);
+  color: var(--mahva-text);
+  margin: 0;
+  min-height: 100vh;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
