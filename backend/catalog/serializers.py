@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.db.models import Avg
 from rest_framework import serializers
 from .models import (
@@ -167,10 +168,20 @@ class AdminProductVariantInputSerializer(serializers.Serializer):
     color_hex = serializers.CharField(max_length=16, required=False, allow_blank=True, default='')
     volume = serializers.CharField(max_length=40, required=False, allow_blank=True, default='')
     sku = serializers.CharField(max_length=64)
-    price = serializers.IntegerField(min_value=0)
+    price = serializers.IntegerField(min_value=1)
     discount_price = serializers.IntegerField(min_value=0, required=False, allow_null=True)
     stock = serializers.IntegerField(min_value=0, default=0)
     is_default = serializers.BooleanField(default=False)
+
+    def validate(self, attrs):
+        price = attrs.get('price', 0)
+        discount_price = attrs.get('discount_price')
+        if discount_price is not None:
+            if discount_price == 0:
+                attrs['discount_price'] = None
+            elif discount_price >= price:
+                raise serializers.ValidationError({'discount_price': 'قیمت تخفیف‌خورده باید کمتر از قیمت اصلی باشد.'})
+        return attrs
 
 
 class AdminProductImageInputSerializer(serializers.Serializer):
@@ -197,24 +208,42 @@ class AdminProductSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'sales_count', 'created_at']
 
+    def validate(self, attrs):
+        variants = attrs.get('variants_input')
+        if variants is not None:
+            seen_skus = set()
+            for v in variants:
+                sku = v['sku'].strip()
+                v['sku'] = sku
+                if sku in seen_skus:
+                    raise serializers.ValidationError({'variants_input': f'کد SKU «{sku}» در تنوع‌های محصول تکراری است.'})
+                seen_skus.add(sku)
+                qs = ProductVariant.objects.filter(sku=sku)
+                if self.instance:
+                    qs = qs.exclude(product=self.instance)
+                if qs.exists():
+                    raise serializers.ValidationError({'variants_input': f'کد SKU «{sku}» قبلاً برای محصول دیگری ثبت شده است.'})
+        return attrs
+
     def create(self, validated_data):
         variants_data = validated_data.pop('variants_input', [])
         images_data = validated_data.pop('images_input', [])
         skin_types = validated_data.pop('skin_types', [])
         concerns = validated_data.pop('concerns', [])
-        product = Product.objects.create(**validated_data)
-        if skin_types:
-            product.skin_types.set(skin_types)
-        if concerns:
-            product.concerns.set(concerns)
-        for idx, v in enumerate(variants_data):
-            v_copy = dict(v)
-            v_copy.pop('id', None)
-            if idx == 0 and not any(x.get('is_default') for x in variants_data):
-                v_copy['is_default'] = True
-            ProductVariant.objects.create(product=product, **v_copy)
-        for idx, img in enumerate(images_data):
-            ProductImage.objects.create(product=product, sort_order=idx, **img)
+        with transaction.atomic():
+            product = Product.objects.create(**validated_data)
+            if skin_types:
+                product.skin_types.set(skin_types)
+            if concerns:
+                product.concerns.set(concerns)
+            for idx, v in enumerate(variants_data):
+                v_copy = dict(v)
+                v_copy.pop('id', None)
+                if idx == 0 and not any(x.get('is_default') for x in variants_data):
+                    v_copy['is_default'] = True
+                ProductVariant.objects.create(product=product, **v_copy)
+            for idx, img in enumerate(images_data):
+                ProductImage.objects.create(product=product, sort_order=idx, **img)
         return product
 
     def update(self, instance, validated_data):
@@ -223,26 +252,41 @@ class AdminProductSerializer(serializers.ModelSerializer):
         skin_types = validated_data.pop('skin_types', None)
         concerns = validated_data.pop('concerns', None)
 
-        for attr, val in validated_data.items():
-            setattr(instance, attr, val)
-        instance.save()
+        with transaction.atomic():
+            for attr, val in validated_data.items():
+                setattr(instance, attr, val)
+            instance.save()
 
-        if skin_types is not None:
-            instance.skin_types.set(skin_types)
-        if concerns is not None:
-            instance.concerns.set(concerns)
-        if variants_data is not None:
-            instance.variants.all().delete()
-            for idx, v in enumerate(variants_data):
-                v_copy = dict(v)
-                v_copy.pop('id', None)
-                if idx == 0 and not any(x.get('is_default') for x in variants_data):
-                    v_copy['is_default'] = True
-                ProductVariant.objects.create(product=instance, **v_copy)
-        if images_data is not None:
-            instance.images.all().delete()
-            for idx, img in enumerate(images_data):
-                ProductImage.objects.create(product=instance, sort_order=idx, **img)
+            if skin_types is not None:
+                instance.skin_types.set(skin_types)
+            if concerns is not None:
+                instance.concerns.set(concerns)
+            if variants_data is not None:
+                # Diff-based Upsert: preserve existing variant IDs so open carts and orders remain intact
+                existing_map = {v.id: v for v in instance.variants.all()}
+                kept_ids = set()
+                has_explicit_default = any(x.get('is_default') for x in variants_data)
+                for idx, v in enumerate(variants_data):
+                    v_copy = dict(v)
+                    vid = v_copy.pop('id', None)
+                    if idx == 0 and not has_explicit_default:
+                        v_copy['is_default'] = True
+                    if vid and vid in existing_map:
+                        obj = existing_map[vid]
+                        for k, val in v_copy.items():
+                            setattr(obj, k, val)
+                        obj.save()
+                        kept_ids.add(vid)
+                    else:
+                        created = ProductVariant.objects.create(product=instance, **v_copy)
+                        kept_ids.add(created.id)
+                for vid, obj in existing_map.items():
+                    if vid not in kept_ids:
+                        obj.delete()
+            if images_data is not None:
+                instance.images.all().delete()
+                for idx, img in enumerate(images_data):
+                    ProductImage.objects.create(product=instance, sort_order=idx, **img)
         return instance
 
 

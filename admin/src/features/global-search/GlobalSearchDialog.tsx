@@ -12,13 +12,11 @@ import {
 } from '@/components/ui/command'
 import { useGlobalSearchStore } from '@/stores/global-search'
 import { navigationConfig } from '@/config/navigation'
-import { usePanelRouting } from '@/hooks/use-panel-routing'
 import { useLogout } from '@/features/auth/use-auth'
 
 export default function GlobalSearchDialog() {
   const { open, setOpen } = useGlobalSearchStore()
   const navigate = useNavigate()
-  const { openModal } = usePanelRouting()
   const logout = useLogout()
 
   // میانبر صفحه‌کلید Cmd+K یا Ctrl+K
@@ -74,19 +72,19 @@ export default function GlobalSearchDialog() {
         {/* اکشن‌های سریع */}
         <CommandGroup heading="عملیات سریع">
           <CommandItem
-            onSelect={() => runAction(() => openModal('user', 'new'))}
+            onSelect={() => runAction(() => navigate('/products?new=1'))}
+            className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs"
+          >
+            <Ic name="plus" className="size-4 text-primary" />
+            <span>افزودن محصول جدید</span>
+          </CommandItem>
+
+          <CommandItem
+            onSelect={() => runAction(() => navigate('/users?new=1'))}
             className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs"
           >
             <Ic name="plus" className="size-4 text-primary" />
             <span>افزودن کاربر جدید</span>
-          </CommandItem>
-
-          <CommandItem
-            onSelect={() => runAction(() => openModal('item', 'new'))}
-            className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs"
-          >
-            <Ic name="plus" className="size-4 text-primary" />
-            <span>افزودن آیتم جدید</span>
           </CommandItem>
 
           <CommandItem

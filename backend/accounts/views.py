@@ -1,5 +1,8 @@
 import random
 from django.conf import settings
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db.models.deletion import ProtectedError
 from django.utils import timezone
 from rest_framework import generics, permissions, status, viewsets
 from rest_framework.response import Response
@@ -110,9 +113,68 @@ class AddressViewSet(viewsets.ModelViewSet):
         serializer.save(user=self.request.user, is_default=serializer.validated_data.get('is_default', is_first) or is_first)
 
 
+class ChangePasswordView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        current_password = request.data.get('current_password') or ''
+        new_password = request.data.get('new_password') or ''
+        if not current_password or not new_password:
+            return Response(
+                {'detail': 'رمز عبور فعلی و رمز عبور جدید هر دو الزامی هستند.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not request.user.check_password(current_password):
+            return Response(
+                {'detail': 'رمز عبور فعلی نادرست است.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            validate_password(new_password, request.user)
+        except DjangoValidationError as exc:
+            return Response({'detail': ' '.join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+
+        request.user.set_password(new_password)
+        request.user.save(update_fields=['password'])
+        return Response({'detail': 'رمز عبور با موفقیت تغییر یافت.'})
+
+
 class AdminUserViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAdminUser]
     serializer_class = AdminUserSerializer
     queryset = User.objects.all()
     search_fields = ['phone', 'full_name', 'email']
     filterset_fields = ['skin_type', 'is_staff', 'is_active']
+
+    def perform_update(self, serializer):
+        target = self.get_object()
+        if target.is_superuser and not self.request.user.is_superuser:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied('ویرایش حساب مدیر ارشد مجاز نیست.')
+        if 'is_staff' in serializer.validated_data and not self.request.user.is_superuser:
+            serializer.validated_data.pop('is_staff', None)
+        if target.id == self.request.user.id and serializer.validated_data.get('is_active') is False:
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({'detail': 'امکان غیرفعال کردن حساب خودتان وجود ندارد.'})
+        serializer.save()
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if instance.id == request.user.id:
+            return Response(
+                {'detail': 'امکان حذف حساب کاربری خودتان وجود ندارد.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if instance.is_superuser:
+            return Response(
+                {'detail': 'حذف حساب مدیر ارشد مجاز نیست.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            self.perform_destroy(instance)
+        except ProtectedError:
+            return Response(
+                {'detail': 'این کاربر دارای سفارش ثبت‌شده است و قابل حذف نیست؛ می‌توانید وضعیت او را غیرفعال کنید.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)

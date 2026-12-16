@@ -33,7 +33,9 @@ export default function OrdersPage() {
   const [statusFilter, setStatusFilter] = useState('')
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null)
 
-  const { data, isLoading } = useQuery({
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ['mahva-admin-orders', search, statusFilter],
     queryFn: () => fetchAdminOrders(search, statusFilter),
   })
@@ -41,10 +43,12 @@ export default function OrdersPage() {
   const statusMut = useMutation({
     mutationFn: ({ id, status }: { id: number; status: string }) => updateOrderStatus(id, status),
     onSuccess: (updated) => {
+      setErrorMsg(null)
       qc.invalidateQueries({ queryKey: ['mahva-admin-orders'] })
       qc.invalidateQueries({ queryKey: ['mahva-admin-dashboard'] })
       if (selectedOrder?.id === updated.id) setSelectedOrder(updated)
     },
+    onError: (err: Error) => setErrorMsg(err.message || 'تغییر وضعیت سفارش ناموفق بود.'),
   })
 
   return (
@@ -55,6 +59,17 @@ export default function OrdersPage() {
           <p className="text-xs text-grey-3 mt-0.5">بررسی فاکتورها، آدرس ارسال و تغییر وضعیت پردازش سفارش</p>
         </div>
       </div>
+
+      {(errorMsg || isError) && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400">
+          <span>{errorMsg || (error as Error)?.message || 'خطا در دریافت سفارش‌ها از سرور.'}</span>
+          {errorMsg && (
+            <button type="button" onClick={() => setErrorMsg(null)} className="px-2 font-bold cursor-pointer">
+              ×
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[220px] max-w-sm">

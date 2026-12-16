@@ -34,6 +34,6 @@ RUN chmod +x /docker-entrypoint.d/40-config-js.sh
 
 # envsubst فقط همین متغیر را جایگزین کند تا $uri/$host nginx خراب نشود
 ENV NGINX_ENVSUBST_FILTER=^BACKEND_UPSTREAM$
-ENV BACKEND_UPSTREAM=host.docker.internal:8001
+ENV BACKEND_UPSTREAM=host.docker.internal:8000
 
 EXPOSE 80

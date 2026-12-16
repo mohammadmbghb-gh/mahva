@@ -1,4 +1,75 @@
-@import url('https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css');
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('./assets/fonts/Vazirmatn-Thin.woff2') format('woff2');
+  font-weight: 100;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('./assets/fonts/Vazirmatn-ExtraLight.woff2') format('woff2');
+  font-weight: 200;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('./assets/fonts/Vazirmatn-Light.woff2') format('woff2');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('./assets/fonts/Vazirmatn-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('./assets/fonts/Vazirmatn-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('./assets/fonts/Vazirmatn-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('./assets/fonts/Vazirmatn-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('./assets/fonts/Vazirmatn-ExtraBold.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('./assets/fonts/Vazirmatn-Black.woff2') format('woff2');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 @import 'tailwindcss';
 
 /* ─── Dashboard Design Tokens → shadcn CSS variables (Dark) ─── */
@@ -14,7 +85,7 @@
   --secondary: #2c303b;
   --secondary-foreground: #ebebeb;
   --muted: #22252c;
-  --muted-foreground: #8b8b8b;
+  --muted-foreground: #9ca3af;
   --accent: #373c49;
   --accent-foreground: #ffffff;
   --destructive: #ef4444;
@@ -40,14 +111,14 @@
   --red-dark: #dc2626;
   --grey-1: #ebebeb;
   --grey-2: #bcbcbc;
-  --grey-3: #8b8b8b;
+  --grey-3: #9ca3af;
   --grey-4: #4d4d4d;
   --border-soft: rgba(255, 255, 255, 0.07);
   --g-primary: linear-gradient(135deg, #3a6b5c, #4e8a77);
 }
 
 @theme inline {
-  --font-sans: 'Vazirmatn', system-ui, sans-serif;
+  --font-sans: 'Vazirmatn', 'Tahoma', system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -94,10 +165,18 @@
   }
   html {
     direction: rtl;
+    -webkit-font-smoothing: auto;
+    -moz-osx-font-smoothing: auto;
+    font-synthesis: none;
+    text-rendering: auto;
   }
   body {
-    @apply bg-background text-foreground font-sans antialiased;
+    @apply bg-background text-foreground font-sans;
     font-size: 14px;
+    font-synthesis: none;
+    -webkit-font-smoothing: auto;
+    -moz-osx-font-smoothing: auto;
+    text-rendering: auto;
   }
   ::-webkit-scrollbar {
     width: 8px;

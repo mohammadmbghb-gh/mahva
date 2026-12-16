@@ -1,6 +1,6 @@
 'use client'
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest, type ProductSummary, type ProductVariant, type UserProfile } from '@/lib/api'
 
 export const FREE_SHIPPING_THRESHOLD = 3_000_000
@@ -50,16 +50,35 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null)
   const [authReady, setAuthReady] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const cartHydratedRef = useRef(false)
 
   const showToast = useCallback((msg: string) => {
     setToast(msg)
-    setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2800)
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null)
+      toastTimerRef.current = null
+    }, 3000)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    }
   }, [])
 
   useEffect(() => {
     try {
       const savedCart = localStorage.getItem('mahva_cart_v1')
       if (savedCart) setCart(JSON.parse(savedCart))
+    } catch {
+      // ignore invalid stored cart
+    } finally {
+      cartHydratedRef.current = true
+    }
+
+    try {
       const savedToken = localStorage.getItem('mahva_token_v1')
       if (savedToken) {
         setToken(savedToken)
@@ -79,6 +98,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   useEffect(() => {
+    if (!cartHydratedRef.current) return
     try {
       localStorage.setItem('mahva_cart_v1', JSON.stringify(cart))
     } catch {
@@ -182,11 +202,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
-      {toast && (
-        <div className="fixed bottom-5 left-5 z-50 rounded-xl bg-[var(--mahva-primary)] px-4 py-3 text-xs font-medium text-white shadow-xl">
-          {toast}
-        </div>
-      )}
+      <div aria-live="polite" aria-atomic="true">
+        {toast && (
+          <div
+            role="status"
+            className="fixed bottom-5 left-5 z-50 flex items-center gap-3 rounded-xl bg-[var(--mahva-primary)] px-4 py-3 text-xs font-medium text-white shadow-xl"
+          >
+            <span>{toast}</span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              aria-label="بستن اعلان"
+              className="rounded-md px-1.5 py-0.5 text-white/80 transition hover:bg-white/15 hover:text-white cursor-pointer"
+            >
+              ×
+            </button>
+          </div>
+        )}
+      </div>
     </StoreContext.Provider>
   )
 }

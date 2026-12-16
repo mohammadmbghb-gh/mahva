@@ -90,7 +90,20 @@ export default function ProductDetailPage() {
   }
 
   if (loading) {
-    return <div className="mx-auto max-w-7xl px-4 py-12 text-center text-xs">در حال بارگذاری مشخصات محصول...</div>
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-8" aria-busy="true">
+        <div className="grid grid-cols-1 gap-6 rounded-3xl border border-[var(--mahva-border)] bg-white p-5 lg:grid-cols-12 animate-pulse">
+          <div className="lg:col-span-5 aspect-square rounded-2xl bg-[var(--mahva-surface)]" />
+          <div className="lg:col-span-4 space-y-4 py-2">
+            <div className="h-5 w-32 rounded bg-[var(--mahva-surface)]" />
+            <div className="h-7 w-3/4 rounded bg-[var(--mahva-surface)]" />
+            <div className="h-4 w-1/2 rounded bg-[var(--mahva-surface)]" />
+            <div className="h-20 w-full rounded bg-[var(--mahva-surface)]" />
+          </div>
+          <div className="lg:col-span-3 h-64 rounded-2xl bg-[var(--mahva-surface)]" />
+        </div>
+      </div>
+    )
   }
 
   if (!product) {
@@ -106,30 +119,67 @@ export default function ProductDetailPage() {
 
   const v = selectedVariant
   const hasDiscount = Boolean(v && v.discount_percent > 0)
+  const galleryImages = product.images?.length
+    ? product.images
+    : [{ id: 0, image_url: product.primary_image || '/media/mahva/products/serum.webp', alt_text: product.title, is_primary: true }]
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 space-y-8">
+    <div className="mx-auto max-w-7xl px-4 pt-6 pb-24 lg:pb-8 space-y-8">
       {/* Breadcrumb */}
-      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--mahva-muted)]">
+      <nav aria-label="مسیر راهنما" className="flex flex-wrap items-center gap-2 text-xs text-[var(--mahva-muted)]">
         <Link href="/" className="hover:text-[var(--mahva-primary)]">خانه</Link>
-        <span>/</span>
+        <span aria-hidden="true">/</span>
         <Link href={`/category/${product.category_slug}`} className="hover:text-[var(--mahva-primary)]">{product.category_name}</Link>
-        <span>/</span>
+        <span aria-hidden="true">/</span>
         <span className="font-semibold text-[var(--mahva-text)]">{product.title}</span>
-      </div>
+      </nav>
 
       {/* Main Product Box */}
       <div className="grid grid-cols-1 gap-6 rounded-3xl border border-[var(--mahva-border)] bg-white p-5 lg:grid-cols-12">
         {/* Gallery */}
         <div className="lg:col-span-5 space-y-3">
           <div className="relative aspect-square overflow-hidden rounded-2xl border border-[var(--mahva-border)] bg-[var(--mahva-surface)]">
-            <img src={activeImage} alt={product.title} className="h-full w-full object-cover" />
+            <img
+              src={activeImage}
+              alt={product.title}
+              width={600}
+              height={600}
+              fetchPriority="high"
+              className="h-full w-full object-cover"
+            />
             {hasDiscount && v && (
-              <span className="absolute top-3 right-3 rounded-full bg-[var(--mahva-danger)] px-3 py-1 text-xs font-bold text-white">
+              <span className="absolute top-3 right-3 rounded-full bg-[var(--mahva-danger)] px-3 py-1 text-xs font-bold tabular-nums text-white">
                 {v.discount_percent.toLocaleString('fa-IR')}٪ تخفیف
               </span>
             )}
           </div>
+          {galleryImages.length > 1 && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {galleryImages.map((img, idx) => {
+                const isSelected = activeImage === img.image_url
+                return (
+                  <button
+                    key={img.id || idx}
+                    type="button"
+                    onClick={() => setActiveImage(img.image_url)}
+                    aria-label={img.alt_text || `تصویر ${(idx + 1).toLocaleString('fa-IR')} محصول`}
+                    aria-pressed={isSelected}
+                    className={`size-16 shrink-0 overflow-hidden rounded-xl border-2 bg-[var(--mahva-surface)] transition-colors cursor-pointer ${
+                      isSelected ? 'border-[var(--mahva-primary)]' : 'border-[var(--mahva-border)] hover:border-[var(--mahva-primary)]/50'
+                    }`}
+                  >
+                    <img
+                      src={img.image_url}
+                      alt={img.alt_text || product.title}
+                      width={64}
+                      height={64}
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </div>
 
         {/* Info & Variants */}
@@ -143,18 +193,22 @@ export default function ProductDetailPage() {
 
           <h1 className="text-lg font-black leading-7 text-[var(--mahva-text)]">{product.title}</h1>
 
-          <div className="flex items-center gap-4 text-xs text-[var(--mahva-muted)]">
-            <span className="flex items-center gap-1 font-bold text-amber-500">
-              <Star className="size-4 fill-amber-400 text-amber-400" />
-              {product.rating_avg.toLocaleString('fa-IR')}
-            </span>
+          <div className="flex items-center gap-4 text-xs tabular-nums text-[var(--mahva-muted)]">
+            {product.reviews_count > 0 ? (
+              <span className="flex items-center gap-1 font-bold text-amber-500">
+                <Star className="size-4 fill-amber-400 text-amber-400" aria-hidden="true" />
+                {product.rating_avg.toLocaleString('fa-IR')}
+              </span>
+            ) : (
+              <span>بدون امتیاز</span>
+            )}
             <span>{product.reviews_count.toLocaleString('fa-IR')} دیدگاه کاربر</span>
             <span>{product.sales_count.toLocaleString('fa-IR')} فروش موفق</span>
           </div>
 
           <p className="text-xs leading-6 text-[var(--mahva-muted)]">{product.short_description}</p>
 
-          {/* Variants Selector (رنگ/شید یا حجم) */}
+          {/* Variants Selector */}
           {product.variants.length > 0 && (
             <div className="space-y-2 border-t border-[var(--mahva-border)] pt-3">
               <div className="text-xs font-bold">
@@ -164,21 +218,29 @@ export default function ProductDetailPage() {
               <div className="flex flex-wrap gap-2">
                 {product.variants.map((item) => {
                   const active = v?.id === item.id
+                  const itemOut = item.stock <= 0
                   return (
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setSelectedVariant(item)}
-                      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs transition cursor-pointer ${
+                      onClick={() => {
+                        setSelectedVariant(item)
+                        setQty((q) => Math.max(1, Math.min(q, item.stock || 1)))
+                      }}
+                      aria-pressed={active}
+                      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs transition-colors cursor-pointer ${
                         active
                           ? 'border-[var(--mahva-primary)] bg-[var(--mahva-primary-light)] font-bold text-[var(--mahva-primary)]'
-                          : 'border-[var(--mahva-border)] hover:border-[var(--mahva-primary)]'
+                          : itemOut
+                            ? 'border-[var(--mahva-border)] opacity-60 hover:border-[var(--mahva-primary)]'
+                            : 'border-[var(--mahva-border)] hover:border-[var(--mahva-primary)]'
                       }`}
                     >
                       {item.color_hex && (
                         <span className="size-4 rounded-full border border-black/20" style={{ backgroundColor: item.color_hex }} />
                       )}
                       <span>{item.title}</span>
+                      {itemOut && <span className="text-[10px] text-[var(--mahva-danger)]">(ناموجود)</span>}
                     </button>
                   )
                 })}
@@ -226,25 +288,41 @@ export default function ProductDetailPage() {
                 <span>ارسال رایگان برای خرید بالای ۳ میلیون تومان</span>
               </div>
               <div className="flex items-center gap-2 text-[var(--mahva-muted)]">
-                <CheckCircle2 className="size-4 text-[var(--mahva-primary)]" />
-                <span>{v && v.stock > 0 ? `موجود در انبار مهوا (${v.stock} عدد)` : 'ناموجود'}</span>
+                <CheckCircle2 className="size-4 text-[var(--mahva-primary)]" aria-hidden="true" />
+                <span className="tabular-nums">
+                  {v && v.stock > 0 ? `موجود در انبار مهوا (${v.stock.toLocaleString('fa-IR')} عدد)` : 'ناموجود'}
+                </span>
               </div>
             </div>
 
             <div className="border-t border-[var(--mahva-border)] pt-3">
               {hasDiscount && v && (
-                <div className="text-xs text-[var(--mahva-muted)] line-through">{formatToman(v.price)}</div>
+                <div className="text-xs tabular-nums text-[var(--mahva-muted)] line-through">{formatToman(v.price)}</div>
               )}
-              <div className="text-xl font-black text-[var(--mahva-primary)]">
+              <div className="text-xl font-black tabular-nums text-[var(--mahva-primary)]">
                 {v ? formatToman(v.effective_price) : 'ناموجود'}
               </div>
             </div>
 
             <div className="flex items-center gap-2">
               <div className="flex items-center rounded-xl border border-[var(--mahva-border)] bg-white">
-                <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} className="px-3 py-2 text-sm font-bold cursor-pointer">-</button>
-                <span className="px-2 text-xs font-bold">{qty}</span>
-                <button type="button" onClick={() => setQty((q) => Math.min(v?.stock || 1, q + 1))} className="px-3 py-2 text-sm font-bold cursor-pointer">+</button>
+                <button
+                  type="button"
+                  onClick={() => setQty((q) => Math.max(1, q - 1))}
+                  aria-label="کاهش تعداد"
+                  className="px-3 py-2 text-sm font-bold cursor-pointer"
+                >
+                  -
+                </button>
+                <span className="px-2 text-xs font-bold tabular-nums">{qty.toLocaleString('fa-IR')}</span>
+                <button
+                  type="button"
+                  onClick={() => setQty((q) => Math.min(v?.stock || 1, q + 1))}
+                  aria-label="افزایش تعداد"
+                  className="px-3 py-2 text-sm font-bold cursor-pointer"
+                >
+                  +
+                </button>
               </div>
               <button
                 type="button"
@@ -275,18 +353,26 @@ export default function ProductDetailPage() {
 
       {/* Product Detail Tabs */}
       <div className="rounded-3xl border border-[var(--mahva-border)] bg-white p-5 space-y-4">
-        <div className="flex flex-wrap gap-2 border-b border-[var(--mahva-border)] pb-3 text-xs">
+        <div
+          role="tablist"
+          aria-label="جزئیات محصول"
+          className="flex flex-wrap gap-2 border-b border-[var(--mahva-border)] pb-3 text-xs"
+        >
           {[
             { id: 'desc', label: 'معرفی و توضیحات' },
             { id: 'ingredients', label: 'ترکیبات مؤثر' },
             { id: 'how', label: 'نحوه مصرف' },
-            { id: 'reviews', label: `دیدگاه مشتریان (${product.reviews.length})` },
+            { id: 'reviews', label: `دیدگاه مشتریان (${product.reviews.length.toLocaleString('fa-IR')})` },
           ].map((t) => (
             <button
               key={t.id}
+              id={`tab-${t.id}`}
+              role="tab"
+              aria-selected={tab === t.id}
+              aria-controls={`tabpanel-${t.id}`}
               type="button"
               onClick={() => setTab(t.id as any)}
-              className={`rounded-xl px-4 py-2 font-bold transition cursor-pointer ${
+              className={`rounded-xl px-4 py-2 font-bold transition-colors cursor-pointer ${
                 tab === t.id
                   ? 'bg-[var(--mahva-primary)] text-white'
                   : 'bg-[var(--mahva-surface)] text-[var(--mahva-text)] hover:bg-[var(--mahva-primary-light)]'
@@ -297,7 +383,12 @@ export default function ProductDetailPage() {
           ))}
         </div>
 
-        <div className="text-xs leading-7 text-[var(--mahva-text)]">
+        <div
+          id={`tabpanel-${tab}`}
+          role="tabpanel"
+          aria-labelledby={`tab-${tab}`}
+          className="text-xs leading-7 text-[var(--mahva-text)]"
+        >
           {tab === 'desc' && <p>{product.description}</p>}
           {tab === 'ingredients' && <p>{product.ingredients || 'ترکیبات استاندارد و ایمن مورد تایید متخصصین پوست.'}</p>}
           {tab === 'how' && <p>{product.how_to_use || 'طبق دستورالعمل روی بسته‌بندی استفاده شود.'}</p>}
@@ -307,15 +398,21 @@ export default function ProductDetailPage() {
                 <form onSubmit={handleReviewSubmit} className="rounded-2xl bg-[var(--mahva-surface)] p-4 space-y-3">
                   <div className="font-bold">ثبت دیدگاه جدید شما</div>
                   <div className="flex items-center gap-3">
-                    <span>امتیاز:</span>
-                    <select value={rating} onChange={(e) => setRating(Number(e.target.value))} className="rounded-lg border border-[var(--mahva-border)] bg-white px-2 py-1">
-                      {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} ستاره</option>)}
+                    <label htmlFor="review-rating">امتیاز:</label>
+                    <select
+                      id="review-rating"
+                      value={rating}
+                      onChange={(e) => setRating(Number(e.target.value))}
+                      className="rounded-lg border border-[var(--mahva-border)] bg-white px-2 py-1"
+                    >
+                      {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n.toLocaleString('fa-IR')} ستاره</option>)}
                     </select>
                   </div>
                   <textarea
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
-                    placeholder="تجربه خود از این محصول را بنویسید..."
+                    aria-label="متن دیدگاه"
+                    placeholder="تجربه خود از این محصول را بنویسید…"
                     rows={3}
                     required
                     className="w-full rounded-xl border border-[var(--mahva-border)] bg-white p-3 text-xs"
@@ -325,7 +422,7 @@ export default function ProductDetailPage() {
                     disabled={submittingReview}
                     className="rounded-xl bg-[var(--mahva-primary)] px-4 py-2 font-bold text-white cursor-pointer"
                   >
-                    {submittingReview ? 'در حال ثبت...' : 'ارسال دیدگاه'}
+                    {submittingReview ? 'در حال ثبت…' : 'ارسال دیدگاه'}
                   </button>
                 </form>
               ) : (
@@ -346,7 +443,7 @@ export default function ProductDetailPage() {
                           </span>
                         )}
                       </div>
-                      <span className="font-bold text-amber-500">{r.rating} ★</span>
+                      <span className="font-bold tabular-nums text-amber-500">{r.rating.toLocaleString('fa-IR')} ★</span>
                     </div>
                     <p className="text-[var(--mahva-muted)]">{r.comment}</p>
                   </div>
@@ -368,6 +465,29 @@ export default function ProductDetailPage() {
           </div>
         </div>
       )}
+
+      {/* Mobile Sticky Add-to-Cart Bar */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--mahva-border)] bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-sm lg:hidden">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+          <div className="min-w-0">
+            {hasDiscount && v && (
+              <div className="text-[11px] tabular-nums text-[var(--mahva-muted)] line-through">{formatToman(v.price)}</div>
+            )}
+            <div className="text-sm font-black tabular-nums text-[var(--mahva-primary)]">
+              {v ? formatToman(v.effective_price) : 'ناموجود'}
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={!v || v.stock <= 0}
+            onClick={() => v && addToCart(product, v, qty)}
+            className="flex items-center justify-center gap-2 rounded-xl bg-[var(--mahva-primary)] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[var(--mahva-primary-dark)] disabled:opacity-40 cursor-pointer"
+          >
+            <ShoppingBag className="size-4" aria-hidden="true" />
+            <span>{!v || v.stock <= 0 ? 'ناموجود' : 'افزودن به سبد خرید'}</span>
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

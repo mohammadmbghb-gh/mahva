@@ -1,4 +1,5 @@
 from django.db.models import Min, Q
+from django.db.models.deletion import ProtectedError
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, permissions, status, viewsets
@@ -230,12 +231,39 @@ class AdminCategoryViewSet(viewsets.ModelViewSet):
     queryset = Category.objects.all().order_by('sort_order', 'id')
     pagination_class = None
 
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if instance.children.exists():
+            return Response(
+                {'detail': 'این دسته‌بندی دارای زیرمجموعه است و تا زمان حذف زیرمجموعه‌ها قابل حذف نیست.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            self.perform_destroy(instance)
+        except ProtectedError:
+            return Response(
+                {'detail': 'این دسته‌بندی دارای محصول فعال است و نمی‌توان آن را حذف کرد.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
 
 class AdminBrandViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAdminUser]
     serializer_class = BrandSerializer
     queryset = Brand.objects.all()
     pagination_class = None
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        try:
+            self.perform_destroy(instance)
+        except ProtectedError:
+            return Response(
+                {'detail': 'این برند دارای محصول ثبت‌شده است و قابل حذف نیست.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class AdminProductViewSet(viewsets.ModelViewSet):

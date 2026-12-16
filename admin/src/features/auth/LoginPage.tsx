@@ -73,7 +73,7 @@ export default function LoginPage() {
         {/* کارت لاگین */}
         <form
           onSubmit={submit}
-          className="space-y-4 rounded-2xl border border-border-soft bg-card/60 p-6 shadow-2xl backdrop-blur"
+          className="space-y-4 rounded-2xl border border-border-soft bg-card p-6 shadow-2xl"
         >
           {/* راهنمای لاگین دمو */}
           <div className="flex items-center justify-between rounded-xl border border-primary/20 bg-primary/10 p-3 text-xs">

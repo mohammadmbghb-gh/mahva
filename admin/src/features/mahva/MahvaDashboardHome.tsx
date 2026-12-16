@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Ic } from '@/icons'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { fetchDashboardStats, formatToman } from '@/services/mahva-admin-api'
+import { fetchDashboardStats, fetchStoreSettings, formatToman } from '@/services/mahva-admin-api'
 
 const STATUS_BADGE: Record<string, { label: string; className: string }> = {
   pending_payment: { label: 'در انتظار پرداخت', className: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
@@ -16,9 +16,13 @@ const STATUS_BADGE: Record<string, { label: string; className: string }> = {
 
 export default function MahvaDashboardHome() {
   const navigate = useNavigate()
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['mahva-admin-dashboard'],
     queryFn: fetchDashboardStats,
+  })
+  const { data: settings } = useQuery({
+    queryKey: ['mahva-store-settings'],
+    queryFn: fetchStoreSettings,
   })
 
   const kpis = data?.kpis
@@ -72,8 +76,13 @@ export default function MahvaDashboardHome() {
       </div>
 
       {isError && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-400">
-          ارتباط با بک‌اند جنگو برقرار نشد. مطمئن شوید سرور Django روی پورت 8000 در حال اجراست.
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-400">
+          <span>
+            {(error as Error)?.message || 'ارتباط با بک‌اند جنگو برقرار نشد. مطمئن شوید سرور Django روی پورت 8000 در حال اجراست.'}
+          </span>
+          <Button variant="outline" size="sm" onClick={() => refetch()} className="h-7 text-[11px] border-red-500/30 text-red-300">
+            تلاش مجدد
+          </Button>
         </div>
       )}
 
@@ -155,8 +164,12 @@ export default function MahvaDashboardHome() {
 
           <div className="rounded-2xl border border-primary/25 bg-primary/10 p-4 space-y-1.5 text-xs">
             <div className="font-bold text-primary">سیاست ارسال و پرداخت فعال</div>
-            <p className="text-grey-2">ارسال رایگان برای سفارش‌های بالای ۳,۰۰۰,۰۰۰ تومان فعال است.</p>
-            <p className="text-grey-3 text-[11px]">درگاه پرداخت و ارسال پیامک ورود (OTP) در حالت آزمایشی هستند.</p>
+            <p className="text-grey-2">
+              ارسال رایگان برای سفارش‌های بالای {formatToman(settings?.free_shipping_threshold ?? 3_000_000)} فعال است.
+            </p>
+            <p className="text-grey-3 text-[11px]">
+              هزینه ارسال زیر سقف: {formatToman(settings?.shipping_flat_cost ?? 65_000)}
+            </p>
           </div>
         </div>
       </div>

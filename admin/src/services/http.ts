@@ -103,7 +103,7 @@ export async function apiFetch<T = unknown>(path: string, options: ApiFetchOptio
 
   /* 401 → فقط اگر توکن داشتیم (واردشده بودیم) خروج خودکار می‌کنیم.
      اگر اصلاً توکنی نبود، درخواست anonymous بوده و نیازی به clearAuth نیست. */
-  if (res.status === 401 && useAuthStore.getState().token) {
+  if ((res.status === 401 || (res.status === 403 && path.startsWith('admin/'))) && useAuthStore.getState().token) {
     useAuthStore.getState().clearAuth()
   }
 

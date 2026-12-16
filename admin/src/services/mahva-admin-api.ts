@@ -201,6 +201,11 @@ export const deleteAdminCategory = (id: number) =>
 export const fetchAdminBrands = () => apiFetch<AdminBrand[]>('admin/brands/')
 export const createAdminBrand = (body: Record<string, unknown>) =>
   apiFetch<AdminBrand>('admin/brands/', { method: 'POST', body })
+export const deleteAdminBrand = (id: number) =>
+  apiFetch<void>(`admin/brands/${id}/`, { method: 'DELETE' })
+
+export const changeAdminPassword = (body: { current_password: string; new_password: string }) =>
+  apiFetch<{ detail: string }>('accounts/change-password/', { method: 'POST', body })
 
 export const fetchAdminUsers = (search = '') => {
   const qs = new URLSearchParams()

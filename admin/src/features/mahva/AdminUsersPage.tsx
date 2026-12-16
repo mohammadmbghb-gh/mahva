@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ic } from '@/icons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import DeleteConfirmDialog from '@/components/shared/DeleteConfirmDialog'
 import {
   Dialog,
   DialogContent,
@@ -16,6 +18,7 @@ import {
   fetchAdminUsers,
   formatToman,
   updateAdminUser,
+  type AdminUserRecord,
 } from '@/services/mahva-admin-api'
 
 const SKIN_OPTIONS = [
@@ -29,8 +32,11 @@ const SKIN_OPTIONS = [
 
 export default function AdminUsersPage() {
   const qc = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<AdminUserRecord | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
   const [phone, setPhone] = useState('')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -38,7 +44,16 @@ export default function AdminUsersPage() {
   const [password, setPassword] = useState('')
   const [isStaff, setIsStaff] = useState(false)
 
-  const { data, isLoading } = useQuery({
+  useEffect(() => {
+    if (searchParams.get('new') === '1') {
+      setOpen(true)
+      const next = new URLSearchParams(searchParams)
+      next.delete('new')
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
+
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ['mahva-admin-users', search],
     queryFn: () => fetchAdminUsers(search),
   })
@@ -48,12 +63,13 @@ export default function AdminUsersPage() {
       createAdminUser({
         phone,
         full_name: fullName,
-        email: email || null,
+        email: email.trim() || null,
         skin_type: skinType,
         password: password || undefined,
         is_staff: isStaff,
       }),
     onSuccess: () => {
+      setActionError(null)
       qc.invalidateQueries({ queryKey: ['mahva-admin-users'] })
       setOpen(false)
       setPhone('')
@@ -65,12 +81,24 @@ export default function AdminUsersPage() {
 
   const toggleActive = useMutation({
     mutationFn: ({ id, is_active }: { id: number; is_active: boolean }) => updateAdminUser(id, { is_active }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['mahva-admin-users'] }),
+    onSuccess: () => {
+      setActionError(null)
+      qc.invalidateQueries({ queryKey: ['mahva-admin-users'] })
+    },
+    onError: (err: Error) => setActionError(err.message || 'تغییر وضعیت کاربر ناموفق بود.'),
   })
 
   const delMut = useMutation({
     mutationFn: deleteAdminUser,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['mahva-admin-users'] }),
+    onSuccess: () => {
+      setActionError(null)
+      setDeleteTarget(null)
+      qc.invalidateQueries({ queryKey: ['mahva-admin-users'] })
+    },
+    onError: (err: Error) => {
+      setDeleteTarget(null)
+      setActionError(err.message || 'حذف کاربر ناموفق بود.')
+    },
   })
 
   return (
@@ -90,6 +118,17 @@ export default function AdminUsersPage() {
         <Ic name="search" className="size-4 text-grey-3 absolute right-3 top-1/2 -translate-y-1/2" />
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="جستجو نام، موبایل یا ایمیل..." className="pr-9" />
       </div>
+
+      {(actionError || isError) && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400">
+          <span>{actionError || (error as Error)?.message || 'خطا در ارتباط با سرور کاربران.'}</span>
+          {actionError && (
+            <button type="button" onClick={() => setActionError(null)} className="px-2 font-bold cursor-pointer">
+              ×
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="overflow-x-auto rounded-2xl border border-border-soft bg-card/60">
         <table className="w-full text-right text-xs">
@@ -131,7 +170,7 @@ export default function AdminUsersPage() {
                 </td>
                 <td className="p-3">
                   {!u.is_superuser && (
-                    <Button variant="outline" size="sm" onClick={() => delMut.mutate(u.id)} className="h-7 px-2 text-red-400">
+                    <Button variant="outline" size="sm" onClick={() => setDeleteTarget(u)} className="h-7 px-2 text-red-400" aria-label={`حذف ${u.full_name || u.phone}`}>
                       <Ic name="trash" className="size-3.5" />
                     </Button>
                   )}
@@ -157,6 +196,11 @@ export default function AdminUsersPage() {
             }}
             className="space-y-3 text-xs"
           >
+            {createMut.isError && (
+              <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400">
+                {(createMut.error as Error)?.message || 'ایجاد کاربر ناموفق بود.'}
+              </div>
+            )}
             <div className="space-y-1">
               <label className="text-grey-2">شماره موبایل</label>
               <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0912..." required dir="ltr" />
@@ -190,6 +234,15 @@ export default function AdminUsersPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <DeleteConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        title={`حذف کاربر «${deleteTarget?.full_name || deleteTarget?.phone || ''}»`}
+        description="اگر این کاربر سفارش ثبت‌شده داشته باشد قابل حذف نخواهد بود و می‌توانید وضعیتش را غیرفعال کنید."
+        isLoading={delMut.isPending}
+        onConfirm={() => deleteTarget && delMut.mutate(deleteTarget.id)}
+      />
     </div>
   )
 }

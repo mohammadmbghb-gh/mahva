@@ -30,7 +30,7 @@ export function MahvaLogo({ white = false }: { white?: boolean }) {
         />
       </svg>
       <div className="leading-tight">
-        <div className={`text-lg font-black tracking-tight ${white ? 'text-white' : 'text-[var(--mahva-primary)]'}`}>
+        <div className={`text-lg font-black ${white ? 'text-white' : 'text-[var(--mahva-primary)]'}`}>
           مَهوا
         </div>
         <div className={`text-[10px] font-medium ${white ? 'text-white/80' : 'text-[var(--mahva-muted)]'}`}>

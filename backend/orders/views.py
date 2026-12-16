@@ -233,7 +233,13 @@ class AdminDashboardStatsView(APIView):
         )
         categories_summary = list(
             Category.objects.filter(parent__isnull=True)
-            .annotate(products_total=Count('children__products', distinct=True) + Count('products', distinct=True))
+            .annotate(
+                products_total=(
+                    Count('products', distinct=True)
+                    + Count('children__products', distinct=True)
+                    + Count('children__children__products', distinct=True)
+                )
+            )
             .values('id', 'name', 'products_total')
         )
 

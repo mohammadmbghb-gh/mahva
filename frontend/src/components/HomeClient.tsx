@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ChevronLeft, ChevronRight, Clock, Sparkles } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Clock, Sparkles, Sun } from 'lucide-react'
 import { apiRequest, type BrandItem, type ProductSummary } from '@/lib/api'
 import { useStore } from '@/context/StoreContext'
 import { ProductCard } from './ProductCard'
@@ -27,23 +27,47 @@ const HERO_SLIDES = [
 ]
 
 const QUICK_CATS = [
-  { name: 'سرم پوستی', slug: 'serums', img: '/media/mahva/products/serum.webp' },
-  { name: 'ضد آفتاب', slug: 'sunscreens', img: '/media/mahva/products/cleanser.webp' },
-  { name: 'کرم و آبرسان', slug: 'moisturizers', img: '/media/mahva/products/moisturizer.webp' },
-  { name: 'شوینده صورت', slug: 'cleansers', img: '/media/mahva/products/cleanser.webp' },
-  { name: 'آرایش لب', slug: 'lip-makeup', img: '/media/mahva/products/lipstick.webp' },
-  { name: 'پنکک و آرایش صورت', slug: 'face-makeup', img: '/media/mahva/products/compact.webp' },
-  { name: 'ابزار آرایشی', slug: 'makeup-tools', img: '/media/mahva/products/brush.webp' },
-  { name: 'عطر و اسپری', slug: 'fragrance', img: '/media/mahva/products/vitamin-c.webp' },
+  { name: 'سرم پوستی', slug: 'serums', img: '/media/mahva/products/serum.webp', kind: 'image' as const },
+  { name: 'ضد آفتاب', slug: 'sunscreens', img: '', kind: 'sunscreen' as const },
+  { name: 'کرم و آبرسان', slug: 'moisturizers', img: '/media/mahva/products/moisturizer.webp', kind: 'image' as const },
+  { name: 'شوینده صورت', slug: 'cleansers', img: '/media/mahva/products/cleanser.webp', kind: 'image' as const },
+  { name: 'آرایش لب', slug: 'lip-makeup', img: '/media/mahva/products/lipstick.webp', kind: 'image' as const },
+  { name: 'پنکک و آرایش صورت', slug: 'face-makeup', img: '/media/mahva/products/compact.webp', kind: 'image' as const },
+  { name: 'ابزار آرایشی', slug: 'makeup-tools', img: '/media/mahva/products/brush.webp', kind: 'image' as const },
+  { name: 'عطر و اسپری', slug: 'fragrance', img: '/media/mahva/products/vitamin-c.webp', kind: 'image' as const },
 ]
 
 const SKIN_CARDS = [
-  { code: 'oily', name: 'پوست چرب و مستعد جوش', desc: 'کنترل سبوم، مات‌کننده و غیرکومدوژنیک', color: 'bg-[#E4EDE9] text-[#2A5145]' },
-  { code: 'dry', name: 'پوست خشک و کم‌آب', desc: 'آبرسانی عمیق، سرامید و هیالورونیک اسید', color: 'bg-[#F8EAE3] text-[#8E4E38]' },
-  { code: 'combination', name: 'پوست مختلط', desc: 'تعادل ناحیه T و رطوبت‌رسانی سبک', color: 'bg-[#ECEFF4] text-[#334155]' },
-  { code: 'sensitive', name: 'پوست حساس و ملتهب', desc: 'فرمولاسیون آرام‌بخش و فاقد عطر', color: 'bg-[#F4ECEF] text-[#6B3B4E]' },
-  { code: 'normal', name: 'پوست نرمال', desc: 'حفظ شفافیت، ضدآفتاب و آنتی‌اکسیدان روزانه', color: 'bg-[#EEF3EF] text-[#3A6B5C]' },
+  { code: 'oily', name: 'پوست چرب و مستعد جوش', desc: 'کنترل سبوم، مات‌کننده و غیرکومدوژنیک', dot: 'bg-[#3a6b5c]' },
+  { code: 'dry', name: 'پوست خشک و کم‌آب', desc: 'آبرسانی عمیق، سرامید و هیالورونیک اسید', dot: 'bg-[#d99b82]' },
+  { code: 'combination', name: 'پوست مختلط', desc: 'تعادل ناحیه T و رطوبت‌رسانی سبک', dot: 'bg-[#5c7c8a]' },
+  { code: 'sensitive', name: 'پوست حساس و ملتهب', desc: 'فرمولاسیون آرام‌بخش و فاقد عطر', dot: 'bg-[#b9755a]' },
+  { code: 'normal', name: 'پوست نرمال', desc: 'حفظ شفافیت، ضدآفتاب و آنتی‌اکسیدان روزانه', dot: 'bg-[#6b8e78]' },
 ]
+
+function CountdownBadge() {
+  const [secondsLeft, setSecondsLeft] = useState(5 * 3600 + 24 * 60 + 18)
+
+  useEffect(() => {
+    const t = setInterval(() => setSecondsLeft((s) => (s > 0 ? s - 1 : 0)), 1000)
+    return () => clearInterval(t)
+  }, [])
+
+  const hrs = String(Math.floor(secondsLeft / 3600)).padStart(2, '0')
+  const mins = String(Math.floor((secondsLeft % 3600) / 60)).padStart(2, '0')
+  const secs = String(secondsLeft % 60).padStart(2, '0')
+
+  return (
+    <div
+      className="flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-1 text-xs font-bold tabular-nums"
+      dir="ltr"
+      aria-label="زمان باقی‌مانده پیشنهاد ویژه"
+    >
+      <Clock className="size-3.5" aria-hidden="true" />
+      <span>{hrs}:{mins}:{secs}</span>
+    </div>
+  )
+}
 
 export function HomeClient({
   specialOffers,
@@ -58,18 +82,14 @@ export function HomeClient({
 }) {
   const { user, token } = useStore()
   const [slide, setSlide] = useState(0)
-  const [secondsLeft, setSecondsLeft] = useState(5 * 3600 + 24 * 60 + 18)
+  const [heroPaused, setHeroPaused] = useState(false)
   const [personalized, setPersonalized] = useState<ProductSummary[]>([])
 
   useEffect(() => {
+    if (heroPaused) return
     const id = setInterval(() => setSlide((s) => (s + 1) % HERO_SLIDES.length), 6000)
     return () => clearInterval(id)
-  }, [])
-
-  useEffect(() => {
-    const t = setInterval(() => setSecondsLeft((s) => (s > 0 ? s - 1 : 0)), 1000)
-    return () => clearInterval(t)
-  }, [])
+  }, [heroPaused])
 
   useEffect(() => {
     if (!user || user.skin_type === 'unknown') return
@@ -78,29 +98,38 @@ export function HomeClient({
       .catch(() => {})
   }, [user, token])
 
-  const hrs = String(Math.floor(secondsLeft / 3600)).padStart(2, '0')
-  const mins = String(Math.floor((secondsLeft % 3600) / 60)).padStart(2, '0')
-  const secs = String(secondsLeft % 60).padStart(2, '0')
   const cur = HERO_SLIDES[slide]
 
   return (
     <div className="space-y-10 pb-6">
-      {/* 1. Hero Slider (الهام از اسلایدر تمام‌عرض انتخاب سنتر) */}
+      {/* 1. Hero Slider */}
       <section className="mx-auto max-w-7xl px-4 pt-4">
-        <div className="relative overflow-hidden rounded-3xl border border-[var(--mahva-border)] bg-[var(--mahva-surface)]">
-          <div className="relative h-[300px] sm:h-[390px] lg:h-[440px] w-full">
+        <div
+          className="relative overflow-hidden rounded-3xl border border-[var(--mahva-border)] bg-[var(--mahva-surface)]"
+          onMouseEnter={() => setHeroPaused(true)}
+          onMouseLeave={() => setHeroPaused(false)}
+          onFocusCapture={() => setHeroPaused(true)}
+          onBlurCapture={() => setHeroPaused(false)}
+          role="region"
+          aria-roledescription="اسلایدر"
+          aria-label="پیشنهادهای ویژه صفحه اصلی"
+        >
+          <div className="relative min-h-[360px] sm:h-[390px] lg:h-[440px] w-full">
             <img
               src={cur.image}
               alt={cur.title}
-              className="h-full w-full object-cover transition-opacity duration-500"
+              width={1280}
+              height={440}
+              fetchPriority="high"
+              className="h-full w-full min-h-[360px] object-cover transition-opacity duration-500"
             />
-            <div className="absolute inset-0 bg-gradient-to-l from-[#1c2522]/80 via-[#1c2522]/45 to-transparent" />
-            <div className="absolute inset-0 flex items-center px-6 sm:px-12">
+            <div className="absolute inset-0 bg-gradient-to-l from-[#1c2522]/85 via-[#1c2522]/55 to-[#1c2522]/15" />
+            <div className="absolute inset-0 flex items-center px-12 sm:px-14 pt-3 pb-10 sm:py-0">
               <div className="max-w-lg space-y-3 text-white">
                 <span className="inline-block rounded-full bg-[var(--mahva-accent)] px-3 py-1 text-[11px] font-bold text-[#1c2522]">
                   {cur.badge}
                 </span>
-                <h1 className="text-xl font-black leading-8 sm:text-3xl sm:leading-10">
+                <h1 className="text-xl font-black leading-8 sm:text-3xl sm:leading-11">
                   {cur.title}
                 </h1>
                 <p className="text-xs leading-6 text-white/90 sm:text-sm">
@@ -109,13 +138,13 @@ export function HomeClient({
                 <div className="pt-2 flex flex-wrap items-center gap-3">
                   <Link
                     href={cur.ctaHref}
-                    className="rounded-xl bg-[var(--mahva-primary)] px-5 py-2.5 text-xs font-bold text-white shadow-lg transition hover:bg-[var(--mahva-primary-dark)]"
+                    className="rounded-xl bg-[var(--mahva-primary)] px-5 py-2.5 text-xs font-bold text-white shadow-lg transition-colors hover:bg-[var(--mahva-primary-dark)]"
                   >
                     {cur.ctaText}
                   </Link>
                   <Link
                     href="/products?special_offer=true"
-                    className="rounded-xl bg-white/90 px-4 py-2.5 text-xs font-bold text-[var(--mahva-text)] hover:bg-white"
+                    className="rounded-xl bg-white/95 px-4 py-2.5 text-xs font-bold text-[var(--mahva-text)] transition-colors hover:bg-white"
                   >
                     تخفیف‌های شگفت‌انگیز
                   </Link>
@@ -126,19 +155,35 @@ export function HomeClient({
             <button
               type="button"
               onClick={() => setSlide((s) => (s - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-2 text-[var(--mahva-text)] hover:bg-white cursor-pointer"
-              aria-label="قبلی"
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/85 p-2 text-[var(--mahva-text)] shadow-sm transition-colors hover:bg-white cursor-pointer"
+              aria-label="اسلاید قبلی"
             >
-              <ChevronRight className="size-4" />
+              <ChevronRight className="size-4" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => setSlide((s) => (s + 1) % HERO_SLIDES.length)}
-              className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-2 text-[var(--mahva-text)] hover:bg-white cursor-pointer"
-              aria-label="بعدی"
+              className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/85 p-2 text-[var(--mahva-text)] shadow-sm transition-colors hover:bg-white cursor-pointer"
+              aria-label="اسلاید بعدی"
             >
-              <ChevronLeft className="size-4" />
+              <ChevronLeft className="size-4" aria-hidden="true" />
             </button>
+
+            {/* Slide Indicators */}
+            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full bg-black/30 px-2.5 py-1.5 backdrop-blur-xs">
+              {HERO_SLIDES.map((item, idx) => (
+                <button
+                  key={item.ctaHref}
+                  type="button"
+                  onClick={() => setSlide(idx)}
+                  aria-label={`اسلاید ${(idx + 1).toLocaleString('fa-IR')}`}
+                  aria-current={slide === idx ? 'true' : undefined}
+                  className={`h-2 rounded-full transition-[width,background-color] cursor-pointer ${
+                    slide === idx ? 'w-6 bg-white' : 'w-2 bg-white/50 hover:bg-white/80'
+                  }`}
+                />
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -150,14 +195,22 @@ export function HomeClient({
             <Link
               key={cat.slug}
               href={`/category/${cat.slug}`}
-              className="group flex flex-col items-center gap-2 rounded-2xl border border-[var(--mahva-border)] bg-white p-2.5 text-center transition hover:border-[var(--mahva-primary)] hover:shadow-sm"
+              className="group flex flex-col items-center gap-2 rounded-2xl border border-[var(--mahva-border)] bg-white p-2.5 text-center transition-[border-color,box-shadow] hover:border-[var(--mahva-primary)] hover:shadow-sm"
             >
-              <div className="size-14 sm:size-16 overflow-hidden rounded-xl bg-[var(--mahva-surface)]">
-                <img
-                  src={cat.img}
-                  alt={cat.name}
-                  className="h-full w-full object-cover transition-transform group-hover:scale-105"
-                />
+              <div className="size-14 sm:size-16 overflow-hidden rounded-xl bg-[var(--mahva-surface)] flex items-center justify-center">
+                {cat.kind === 'sunscreen' ? (
+                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#f8eee4] to-[#e4ede9] text-[var(--mahva-accent-dark)] transition-transform group-hover:scale-105">
+                    <Sun className="size-7" aria-hidden="true" />
+                  </div>
+                ) : (
+                  <img
+                    src={cat.img}
+                    alt={cat.name}
+                    width={64}
+                    height={64}
+                    className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                  />
+                )}
               </div>
               <span className="text-[11px] font-bold text-[var(--mahva-text)] group-hover:text-[var(--mahva-primary)]">
                 {cat.name}
@@ -197,10 +250,7 @@ export function HomeClient({
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-white">
             <div className="flex items-center gap-3">
               <h2 className="text-lg font-black sm:text-xl">شگفت‌انگیزهای مهوا</h2>
-              <div className="flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-1 text-xs font-bold" dir="ltr">
-                <Clock className="size-3.5" />
-                <span>{hrs}:{mins}:{secs}</span>
-              </div>
+              <CountdownBadge />
             </div>
             <Link href="/products?special_offer=true" className="text-xs font-bold text-[var(--mahva-accent)] hover:underline">
               مشاهده همه تخفیف‌ها ←
@@ -249,10 +299,15 @@ export function HomeClient({
             <Link
               key={sc.code}
               href={`/products?skin_type=${sc.code}`}
-              className={`rounded-2xl p-4 transition hover:-translate-y-0.5 hover:shadow-sm ${sc.color}`}
+              className="group rounded-2xl border border-[var(--mahva-border)] bg-white p-4 transition-[transform,box-shadow,border-color] hover:-translate-y-0.5 hover:border-[var(--mahva-primary)] hover:shadow-sm"
             >
-              <div className="text-xs font-black">{sc.name}</div>
-              <p className="mt-1 text-[11px] opacity-80 leading-5">{sc.desc}</p>
+              <div className="flex items-center gap-2">
+                <span className={`size-2.5 shrink-0 rounded-full ${sc.dot}`} aria-hidden="true" />
+                <span className="text-xs font-black text-[var(--mahva-text)] group-hover:text-[var(--mahva-primary)]">
+                  {sc.name}
+                </span>
+              </div>
+              <p className="mt-2 text-[11px] leading-5 text-[var(--mahva-muted)]">{sc.desc}</p>
             </Link>
           ))}
         </div>

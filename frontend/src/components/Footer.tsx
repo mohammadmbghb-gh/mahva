@@ -19,7 +19,7 @@ export function Footer() {
           {trustBadges.map((b) => (
             <div key={b.title} className="flex items-center gap-3">
               <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--mahva-primary-light)] text-[var(--mahva-primary)]">
-                <b.icon className="size-5" />
+                <b.icon className="size-5" aria-hidden="true" />
               </div>
               <div>
                 <div className="text-xs font-bold text-[var(--mahva-text)]">{b.title}</div>
@@ -39,28 +39,28 @@ export function Footer() {
           </p>
           <div className="inline-flex items-center gap-2 rounded-xl bg-[var(--mahva-surface)] px-3 py-2 text-xs font-bold text-[var(--mahva-primary)]">
             <span>تلفن مشاوره و پشتیبانی:</span>
-            <span dir="ltr">021 - 91000000</span>
+            <span dir="ltr" className="tabular-nums">021 - 91000000</span>
           </div>
         </div>
 
         <div className="md:col-span-2 space-y-2.5 text-xs">
           <div className="font-black text-[var(--mahva-text)]">دسته‌بندی‌های محبوب</div>
-          <ul className="space-y-2 text-[var(--mahva-muted)]">
-            <li><Link href="/category/skincare" className="hover:text-[var(--mahva-primary)]">مراقبت پوست</Link></li>
-            <li><Link href="/category/serums" className="hover:text-[var(--mahva-primary)]">سرم و روغن‌های پوستی</Link></li>
-            <li><Link href="/category/sunscreens" className="hover:text-[var(--mahva-primary)]">ضد آفتاب</Link></li>
-            <li><Link href="/category/makeup" className="hover:text-[var(--mahva-primary)]">لوازم آرایشی</Link></li>
-            <li><Link href="/category/fragrance" className="hover:text-[var(--mahva-primary)]">عطر و اسپری</Link></li>
+          <ul className="space-y-1.5 text-[var(--mahva-muted)]">
+            <li><Link href="/category/skincare" className="inline-block py-0.5 hover:text-[var(--mahva-primary)]">مراقبت پوست</Link></li>
+            <li><Link href="/category/serums" className="inline-block py-0.5 hover:text-[var(--mahva-primary)]">سرم و روغن‌های پوستی</Link></li>
+            <li><Link href="/category/sunscreens" className="inline-block py-0.5 hover:text-[var(--mahva-primary)]">ضد آفتاب</Link></li>
+            <li><Link href="/category/makeup" className="inline-block py-0.5 hover:text-[var(--mahva-primary)]">لوازم آرایشی</Link></li>
+            <li><Link href="/category/fragrance" className="inline-block py-0.5 hover:text-[var(--mahva-primary)]">عطر و اسپری</Link></li>
           </ul>
         </div>
 
         <div className="md:col-span-2 space-y-2.5 text-xs">
           <div className="font-black text-[var(--mahva-text)]">خدمات مشتریان</div>
-          <ul className="space-y-2 text-[var(--mahva-muted)]">
-            <li><Link href="/panel" className="hover:text-[var(--mahva-primary)]">پنل کاربری و پیگیری خرید</Link></li>
-            <li><Link href="/faq" className="hover:text-[var(--mahva-primary)]">سوالات متداول و شرایط ارسال</Link></li>
-            <li><Link href="/about" className="hover:text-[var(--mahva-primary)]">درباره فروشگاه مهوا</Link></li>
-            <li><Link href="/contact" className="hover:text-[var(--mahva-primary)]">تماس با ما</Link></li>
+          <ul className="space-y-1.5 text-[var(--mahva-muted)]">
+            <li><Link href="/panel" className="inline-block py-0.5 hover:text-[var(--mahva-primary)]">پنل کاربری و پیگیری خرید</Link></li>
+            <li><Link href="/faq" className="inline-block py-0.5 hover:text-[var(--mahva-primary)]">سوالات متداول و شرایط ارسال</Link></li>
+            <li><Link href="/about" className="inline-block py-0.5 hover:text-[var(--mahva-primary)]">درباره فروشگاه مهوا</Link></li>
+            <li><Link href="/contact" className="inline-block py-0.5 hover:text-[var(--mahva-primary)]">تماس با ما</Link></li>
           </ul>
         </div>
 

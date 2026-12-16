@@ -25,30 +25,27 @@ server {
     }
 
     # ── پراکسیِ API → بک‌اند (${BACKEND_UPSTREAM}) ──
-    # اسلش انتهاییِ proxy_pass پیشوند «/api» را حذف می‌کند تا به ریشهٔ بک‌اند برسد
-    # (معادل rewrite: p.replace(/^\/api/, '') در vite.config.ts برای dev).
-    #
-    # چون به یک هاست خارجیِ HTTPS پراکسی می‌کنیم:
-    #   • Host را برابر خودِ بک‌اند می‌گذاریم (نه $host=localhost:5010) چون Django
-    #     روی ALLOWED_HOSTS/CORS بر اساس Host تصمیم می‌گیرد.
-    #   • SNI را با proxy_ssl_server_name/proxy_ssl_name روشن می‌کنیم تا TLS
-    #     handshake با نام درست انجام شود.
+    # بدون اسلش انتهایی تا پیشوند /api/ برای مسیرهای Django حفظ شود.
     location /api/ {
-        proxy_pass              https://${BACKEND_UPSTREAM}/;
+        proxy_pass              http://${BACKEND_UPSTREAM};
         proxy_http_version      1.1;
-        proxy_set_header        Host              ${BACKEND_UPSTREAM};
+        proxy_set_header        Host              $host;
         proxy_set_header        X-Real-IP         $remote_addr;
         proxy_set_header        X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header        X-Forwarded-Proto $scheme;
 
-        # TLS به سمت بک‌اند خارجی
-        proxy_ssl_server_name   on;
-        proxy_ssl_name          ${BACKEND_UPSTREAM};
-
-        # پشتیبانی از WebSocket/upgrade (برای آینده، مثلاً استریم)
         proxy_set_header        Upgrade    $http_upgrade;
         proxy_set_header        Connection $connection_upgrade;
         proxy_read_timeout      300s;
+    }
+
+    location /media/ {
+        proxy_pass              http://${BACKEND_UPSTREAM};
+        proxy_http_version      1.1;
+        proxy_set_header        Host              $host;
+        proxy_set_header        X-Real-IP         $remote_addr;
+        proxy_set_header        X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header        X-Forwarded-Proto $scheme;
     }
 
     # ── پیکربندی runtime: همیشه تازه (تا تغییر env بدون کش اعمال شود) ──
