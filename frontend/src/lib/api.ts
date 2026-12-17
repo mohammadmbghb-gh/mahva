@@ -160,19 +160,31 @@ export function formatToman(amount: number | undefined | null): string {
 
 export async function apiRequest<T = any>(
   path: string,
-  options: { method?: string; body?: unknown; token?: string | null; cache?: RequestCache } = {}
+  options: {
+    method?: string
+    body?: unknown
+    token?: string | null
+    cache?: RequestCache
+    revalidate?: number | false
+  } = {}
 ): Promise<T> {
-  const { method = 'GET', body, token, cache = 'no-store' } = options
+  const { method = 'GET', body, token, cache, revalidate } = options
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (token) headers['Authorization'] = `Bearer ${token}`
 
-  const res = await fetch(`${getBase()}/${path.replace(/^\//, '')}`, {
+  const fetchInit: RequestInit & { next?: { revalidate: number | false } } = {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
-    cache,
-  })
+  }
+  if (typeof window === 'undefined' && revalidate !== undefined) {
+    fetchInit.next = { revalidate }
+  } else {
+    fetchInit.cache = cache ?? 'no-store'
+  }
+
+  const res = await fetch(`${getBase()}/${path.replace(/^\//, '')}`, fetchInit)
 
   const text = await res.text()
   const data = text ? JSON.parse(text) : null

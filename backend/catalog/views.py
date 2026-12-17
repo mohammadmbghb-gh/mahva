@@ -1,4 +1,5 @@
-from django.db.models import Min, Q
+from django.core.cache import cache
+from django.db.models import Count, Min, Q
 from django.db.models.deletion import ProtectedError
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
@@ -28,25 +29,92 @@ from .serializers import (
 )
 
 
+CACHE_KEY_CATEGORIES = 'mahva:category_tree'
+CACHE_KEY_BRANDS = 'mahva:brand_list'
+CACHE_KEY_FILTERS = 'mahva:filter_metadata'
+CATALOG_CACHE_TTL = 300
+
+
+def _invalidate_catalog_cache():
+    cache.delete_many([CACHE_KEY_CATEGORIES, CACHE_KEY_BRANDS, CACHE_KEY_FILTERS])
+
+
+def _get_wishlisted_ids(request) -> set[int]:
+    if not request or not request.user or not request.user.is_authenticated:
+        return set()
+    return set(WishlistItem.objects.filter(user=request.user).values_list('product_id', flat=True))
+
+
 def _collect_descendant_category_ids(slug: str) -> list[int]:
-    cat = Category.objects.filter(slug=slug).first()
-    if not cat:
+    all_cats = list(Category.objects.values('id', 'slug', 'parent_id'))
+    target = next((c for c in all_cats if c['slug'] == slug), None)
+    if not target:
         return []
-    ids = [cat.id]
-    frontier = [cat.id]
+    children_map: dict[int | None, list[int]] = {}
+    for c in all_cats:
+        children_map.setdefault(c['parent_id'], []).append(c['id'])
+    ids = [target['id']]
+    frontier = [target['id']]
     while frontier:
-        children = list(Category.objects.filter(parent_id__in=frontier).values_list('id', flat=True))
-        ids.extend(children)
-        frontier = children
+        next_level = []
+        for cid in frontier:
+            next_level.extend(children_map.get(cid, []))
+        ids.extend(next_level)
+        frontier = next_level
     return ids
+
+
+def _build_category_tree() -> list[dict]:
+    categories = list(Category.objects.all().order_by('sort_order', 'id'))
+    counts = dict(
+        Product.objects.filter(is_active=True)
+        .values('category_id')
+        .annotate(cnt=Count('id'))
+        .values_list('category_id', 'cnt')
+    )
+    nodes_by_id: dict[int, dict] = {}
+    roots: list[dict] = []
+    for c in categories:
+        nodes_by_id[c.id] = {
+            'id': c.id,
+            'name': c.name,
+            'slug': c.slug,
+            'parent': c.parent_id,
+            'icon': c.icon,
+            'image_url': c.image_url,
+            'is_featured': c.is_featured,
+            'sort_order': c.sort_order,
+            'products_count': counts.get(c.id, 0),
+            'children': [],
+        }
+    for c in categories:
+        node = nodes_by_id[c.id]
+        if c.parent_id and c.parent_id in nodes_by_id:
+            nodes_by_id[c.parent_id]['children'].append(node)
+        else:
+            roots.append(node)
+
+    def sum_counts(node: dict) -> int:
+        total = node['products_count']
+        for child in node['children']:
+            total += sum_counts(child)
+        node['products_count'] = total
+        return total
+
+    for r in roots:
+        sum_counts(r)
+    return roots
 
 
 class CategoryTreeView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
-        roots = Category.objects.filter(parent__isnull=True).order_by('sort_order', 'id')
-        return Response(CategorySerializer(roots, many=True).data)
+        data = cache.get(CACHE_KEY_CATEGORIES)
+        if data is None:
+            data = _build_category_tree()
+            cache.set(CACHE_KEY_CATEGORIES, data, CATALOG_CACHE_TTL)
+        return Response(data)
 
 
 class BrandListView(generics.ListAPIView):
@@ -55,21 +123,37 @@ class BrandListView(generics.ListAPIView):
     queryset = Brand.objects.all()
     pagination_class = None
 
+    def list(self, request, *args, **kwargs):
+        data = cache.get(CACHE_KEY_BRANDS)
+        if data is None:
+            data = self.get_serializer(self.get_queryset(), many=True).data
+            cache.set(CACHE_KEY_BRANDS, data, CATALOG_CACHE_TTL)
+        return Response(data)
+
 
 class FilterMetadataView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
-        return Response({
-            'skin_types': SkinTypeTagSerializer(SkinTypeTag.objects.all(), many=True).data,
-            'concerns': SkinConcernSerializer(SkinConcern.objects.all(), many=True).data,
-            'textures': [{'value': k, 'label': v} for k, v in Product.TEXTURE_CHOICES],
-        })
+        data = cache.get(CACHE_KEY_FILTERS)
+        if data is None:
+            data = {
+                'skin_types': SkinTypeTagSerializer(SkinTypeTag.objects.all(), many=True).data,
+                'concerns': SkinConcernSerializer(SkinConcern.objects.all(), many=True).data,
+                'textures': [{'value': k, 'label': v} for k, v in Product.TEXTURE_CHOICES],
+            }
+            cache.set(CACHE_KEY_FILTERS, data, CATALOG_CACHE_TTL)
+        return Response(data)
 
 
 class ProductListView(generics.ListAPIView):
     permission_classes = [permissions.AllowAny]
     serializer_class = ProductListSerializer
+
+    def get_serializer_context(self):
+        ctx = super().get_serializer_context()
+        ctx['wishlisted_ids'] = _get_wishlisted_ids(self.request)
+        return ctx
 
     def get_queryset(self):
         qs = (
@@ -145,10 +229,11 @@ class ProductDetailView(APIView):
         product = get_object_or_404(
             Product.objects.filter(is_active=True)
             .select_related('category', 'brand')
-            .prefetch_related('variants', 'images', 'skin_types', 'concerns', 'reviews'),
+            .prefetch_related('variants', 'images', 'skin_types', 'concerns', 'reviews__user'),
             slug=slug,
         )
-        data = ProductDetailSerializer(product, context={'request': request}).data
+        ctx = {'request': request, 'wishlisted_ids': _get_wishlisted_ids(request)}
+        data = ProductDetailSerializer(product, context=ctx).data
         related_qs = (
             Product.objects.filter(is_active=True, category=product.category)
             .exclude(pk=product.pk)
@@ -156,7 +241,7 @@ class ProductDetailView(APIView):
             .prefetch_related('variants', 'images', 'skin_types', 'concerns', 'reviews')[:6]
         )
         data['related_products'] = ProductListSerializer(
-            related_qs, many=True, context={'request': request}
+            related_qs, many=True, context=ctx
         ).data
         return Response(data)
 
@@ -180,9 +265,10 @@ class SkinRecommendationsView(APIView):
             qs = qs.filter(is_featured=True)
 
         products = qs.order_by('-sales_count')[:8]
+        ctx = {'request': request, 'wishlisted_ids': _get_wishlisted_ids(request)}
         return Response({
             'skin_type': skin or 'unknown',
-            'results': ProductListSerializer(products, many=True, context={'request': request}).data,
+            'results': ProductListSerializer(products, many=True, context=ctx).data,
         })
 
 
@@ -208,7 +294,13 @@ class WishlistListView(APIView):
             .select_related('category', 'brand')
             .prefetch_related('variants', 'images', 'skin_types', 'concerns', 'reviews')
         )
-        return Response(ProductListSerializer(products, many=True, context={'request': request}).data)
+        return Response(
+            ProductListSerializer(
+                products,
+                many=True,
+                context={'request': request, 'wishlisted_ids': set(product_ids)},
+            ).data
+        )
 
 
 class WishlistToggleView(APIView):
@@ -231,6 +323,14 @@ class AdminCategoryViewSet(viewsets.ModelViewSet):
     queryset = Category.objects.all().order_by('sort_order', 'id')
     pagination_class = None
 
+    def perform_create(self, serializer):
+        serializer.save()
+        _invalidate_catalog_cache()
+
+    def perform_update(self, serializer):
+        serializer.save()
+        _invalidate_catalog_cache()
+
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
         if instance.children.exists():
@@ -245,6 +345,7 @@ class AdminCategoryViewSet(viewsets.ModelViewSet):
                 {'detail': 'این دسته‌بندی دارای محصول فعال است و نمی‌توان آن را حذف کرد.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        _invalidate_catalog_cache()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -253,6 +354,14 @@ class AdminBrandViewSet(viewsets.ModelViewSet):
     serializer_class = BrandSerializer
     queryset = Brand.objects.all()
     pagination_class = None
+
+    def perform_create(self, serializer):
+        serializer.save()
+        _invalidate_catalog_cache()
+
+    def perform_update(self, serializer):
+        serializer.save()
+        _invalidate_catalog_cache()
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -263,6 +372,7 @@ class AdminBrandViewSet(viewsets.ModelViewSet):
                 {'detail': 'این برند دارای محصول ثبت‌شده است و قابل حذف نیست.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        _invalidate_catalog_cache()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -276,6 +386,18 @@ class AdminProductViewSet(viewsets.ModelViewSet):
     )
     search_fields = ['title', 'slug', 'brand__name', 'category__name']
     filterset_fields = ['category', 'brand', 'is_active', 'is_special_offer', 'is_featured', 'texture']
+
+    def perform_create(self, serializer):
+        serializer.save()
+        _invalidate_catalog_cache()
+
+    def perform_update(self, serializer):
+        serializer.save()
+        _invalidate_catalog_cache()
+
+    def perform_destroy(self, instance):
+        instance.delete()
+        _invalidate_catalog_cache()
 
 
 class AdminReviewViewSet(viewsets.ModelViewSet):

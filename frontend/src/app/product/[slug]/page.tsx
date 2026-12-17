@@ -28,7 +28,7 @@ export default function ProductDetailPage() {
   const [product, setProduct] = useState<ProductDetail | null>(null)
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null)
   const [activeImage, setActiveImage] = useState('')
-  const [tab, setTab] = useState<'desc' | 'ingredients' | 'how' | 'reviews'>('desc')
+  const [activeSection, setActiveSection] = useState<'section-intro' | 'section-specs' | 'section-reviews'>('section-intro')
   const [wishlisted, setWishlisted] = useState(false)
   const [qty, setQty] = useState(1)
   const [loading, setLoading] = useState(true)
@@ -49,6 +49,38 @@ export default function ProductDetailPage() {
       .catch(() => setProduct(null))
       .finally(() => setLoading(false))
   }, [slug, token])
+
+  useEffect(() => {
+    if (!product) return
+    const ids = ['section-intro', 'section-specs', 'section-reviews'] as const
+    const elements = ids
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => Boolean(el))
+    if (elements.length === 0) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+        if (visible[0]?.target?.id) {
+          setActiveSection(visible[0].target.id as (typeof ids)[number])
+        }
+      },
+      { rootMargin: '-180px 0px -55% 0px', threshold: 0.05 },
+    )
+
+    elements.forEach((el) => observer.observe(el))
+    return () => observer.disconnect()
+  }, [product])
+
+  const scrollToSection = (id: 'section-intro' | 'section-specs' | 'section-reviews') => {
+    setActiveSection(id)
+    const el = document.getElementById(id)
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
 
   const handleWishlist = async () => {
     if (!product) return
@@ -192,19 +224,6 @@ export default function ProductDetailPage() {
           </div>
 
           <h1 className="text-lg font-black leading-7 text-[var(--mahva-text)]">{product.title}</h1>
-
-          <div className="flex items-center gap-4 text-xs tabular-nums text-[var(--mahva-muted)]">
-            {product.reviews_count > 0 ? (
-              <span className="flex items-center gap-1 font-bold text-amber-500">
-                <Star className="size-4 fill-amber-400 text-amber-400" aria-hidden="true" />
-                {product.rating_avg.toLocaleString('fa-IR')}
-              </span>
-            ) : (
-              <span>بدون امتیاز</span>
-            )}
-            <span>{product.reviews_count.toLocaleString('fa-IR')} دیدگاه کاربر</span>
-            <span>{product.sales_count.toLocaleString('fa-IR')} فروش موفق</span>
-          </div>
 
           <p className="text-xs leading-6 text-[var(--mahva-muted)]">{product.short_description}</p>
 
@@ -351,92 +370,178 @@ export default function ProductDetailPage() {
         </div>
       </div>
 
-      {/* Product Detail Tabs */}
-      <div className="rounded-3xl border border-[var(--mahva-border)] bg-white p-5 space-y-4">
-        <div
-          role="tablist"
-          aria-label="جزئیات محصول"
-          className="flex flex-wrap gap-2 border-b border-[var(--mahva-border)] pb-3 text-xs"
+      {/* Stacked Product Details with Sticky Anchor Navigation */}
+      <div className="rounded-3xl border border-[var(--mahva-border)] bg-white">
+        <nav
+          aria-label="بخش‌های توضیحات محصول"
+          className="sticky top-[92px] lg:top-[140px] z-20 flex items-center gap-6 overflow-x-auto no-scrollbar rounded-t-3xl border-b border-[var(--mahva-border)] bg-white/95 px-6 backdrop-blur-xs"
         >
           {[
-            { id: 'desc', label: 'معرفی و توضیحات' },
-            { id: 'ingredients', label: 'ترکیبات مؤثر' },
-            { id: 'how', label: 'نحوه مصرف' },
-            { id: 'reviews', label: `دیدگاه مشتریان (${product.reviews.length.toLocaleString('fa-IR')})` },
-          ].map((t) => (
-            <button
-              key={t.id}
-              id={`tab-${t.id}`}
-              role="tab"
-              aria-selected={tab === t.id}
-              aria-controls={`tabpanel-${t.id}`}
-              type="button"
-              onClick={() => setTab(t.id as any)}
-              className={`rounded-xl px-4 py-2 font-bold transition-colors cursor-pointer ${
-                tab === t.id
-                  ? 'bg-[var(--mahva-primary)] text-white'
-                  : 'bg-[var(--mahva-surface)] text-[var(--mahva-text)] hover:bg-[var(--mahva-primary-light)]'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        <div
-          id={`tabpanel-${tab}`}
-          role="tabpanel"
-          aria-labelledby={`tab-${tab}`}
-          className="text-xs leading-7 text-[var(--mahva-text)]"
-        >
-          {tab === 'desc' && <p>{product.description}</p>}
-          {tab === 'ingredients' && <p>{product.ingredients || 'ترکیبات استاندارد و ایمن مورد تایید متخصصین پوست.'}</p>}
-          {tab === 'how' && <p>{product.how_to_use || 'طبق دستورالعمل روی بسته‌بندی استفاده شود.'}</p>}
-          {tab === 'reviews' && (
-            <div className="space-y-5">
-              {user ? (
-                <form onSubmit={handleReviewSubmit} className="rounded-2xl bg-[var(--mahva-surface)] p-4 space-y-3">
-                  <div className="font-bold">ثبت دیدگاه جدید شما</div>
-                  <div className="flex items-center gap-3">
-                    <label htmlFor="review-rating">امتیاز:</label>
-                    <select
-                      id="review-rating"
-                      value={rating}
-                      onChange={(e) => setRating(Number(e.target.value))}
-                      className="rounded-lg border border-[var(--mahva-border)] bg-white px-2 py-1"
-                    >
-                      {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n.toLocaleString('fa-IR')} ستاره</option>)}
-                    </select>
-                  </div>
-                  <textarea
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                    aria-label="متن دیدگاه"
-                    placeholder="تجربه خود از این محصول را بنویسید…"
-                    rows={3}
-                    required
-                    className="w-full rounded-xl border border-[var(--mahva-border)] bg-white p-3 text-xs"
+            { id: 'section-intro' as const, label: 'معرفی محصول' },
+            { id: 'section-specs' as const, label: 'مشخصات' },
+            {
+              id: 'section-reviews' as const,
+              label: `دیدگاه‌ها (${product.reviews.length.toLocaleString('fa-IR')})`,
+            },
+          ].map((navItem) => {
+            const isActive = activeSection === navItem.id
+            return (
+              <button
+                key={navItem.id}
+                type="button"
+                onClick={() => scrollToSection(navItem.id)}
+                aria-current={isActive ? 'true' : undefined}
+                className={`relative shrink-0 py-4 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? 'text-[var(--mahva-primary)]'
+                    : 'text-[var(--mahva-muted)] hover:text-[var(--mahva-text)]'
+                }`}
+              >
+                <span>{navItem.label}</span>
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-[3px] rounded-t-full bg-[var(--mahva-primary)]"
                   />
-                  <button
-                    type="submit"
-                    disabled={submittingReview}
-                    className="rounded-xl bg-[var(--mahva-primary)] px-4 py-2 font-bold text-white cursor-pointer"
-                  >
-                    {submittingReview ? 'در حال ثبت…' : 'ارسال دیدگاه'}
-                  </button>
-                </form>
-              ) : (
-                <div className="rounded-xl bg-[var(--mahva-surface)] p-3 text-xs">
-                  برای ثبت دیدگاه ابتدا <Link href="/auth" className="font-bold text-[var(--mahva-primary)] underline">وارد حساب کاربری</Link> شوید.
-                </div>
-              )}
+                )}
+              </button>
+            )
+          })}
+        </nav>
 
-              <div className="space-y-3">
-                {product.reviews.map((r) => (
+        <div className="divide-y divide-[var(--mahva-border)] px-6 py-2">
+          {/* 1. معرفی محصول */}
+          <section id="section-intro" className="scroll-mt-[156px] lg:scroll-mt-[204px] py-6 space-y-4">
+            <h2 className="text-base sm:text-lg font-black text-[var(--mahva-text)]">
+              {product.title}
+            </h2>
+            {product.short_description && (
+              <p className="text-xs sm:text-[13px] leading-7 text-[var(--mahva-muted)]">
+                {product.short_description}
+              </p>
+            )}
+            <p className="text-xs sm:text-[13px] leading-8 text-[var(--mahva-text)] whitespace-pre-line">
+              {product.description || product.short_description || 'توضیحات تکمیلی این محصول به‌زودی اضافه خواهد شد.'}
+            </p>
+            {product.how_to_use && (
+              <div className="pt-2 space-y-2">
+                <h3 className="text-sm font-black text-[var(--mahva-text)]">نحوه مصرف و راهنمای استفاده</h3>
+                <p className="text-xs sm:text-[13px] leading-8 text-[var(--mahva-text)] whitespace-pre-line">
+                  {product.how_to_use}
+                </p>
+              </div>
+            )}
+          </section>
+
+          {/* 2. مشخصات */}
+          <section id="section-specs" className="scroll-mt-[156px] lg:scroll-mt-[204px] py-6 space-y-4">
+            <h2 className="text-base sm:text-lg font-black text-[var(--mahva-text)]">مشخصات محصول</h2>
+            <dl className="divide-y divide-[var(--mahva-border)]/70 rounded-2xl border border-[var(--mahva-border)]/80 overflow-hidden text-xs sm:text-[13px]">
+              {[
+                { label: 'برند', value: product.brand_name },
+                { label: 'دسته‌بندی', value: product.category_name },
+                { label: 'بافت محصول', value: product.texture_display },
+                {
+                  label: 'مناسب برای نوع پوست',
+                  value: product.skin_types.length > 0 ? product.skin_types.map((s) => s.name).join('، ') : 'همه انواع پوست',
+                },
+                {
+                  label: 'نیاز و کاربرد پوستی',
+                  value: product.concerns.length > 0 ? product.concerns.map((c) => c.name).join('، ') : 'مراقبت روزانه',
+                },
+                {
+                  label: 'ترکیبات مؤثر',
+                  value: product.ingredients || 'ترکیبات استاندارد و ایمن مورد تایید متخصصین پوست',
+                },
+                {
+                  label: 'نحوه مصرف',
+                  value: product.how_to_use || 'طبق دستورالعمل روی بسته‌بندی استفاده شود',
+                },
+                {
+                  label: 'تنوع‌های موجود',
+                  value: product.variants.length > 0 ? product.variants.map((item) => item.title).join('، ') : 'استاندارد',
+                },
+                ...(v?.sku ? [{ label: 'کد کالا (SKU)', value: v.sku, ltr: true }] : []),
+              ].map((row) => (
+                <div key={row.label} className="grid grid-cols-1 sm:grid-cols-12">
+                  <dt className="bg-[var(--mahva-surface)]/80 px-4 py-3 font-bold text-[var(--mahva-muted)] sm:col-span-4">
+                    {row.label}
+                  </dt>
+                  <dd
+                    dir={row.ltr ? 'ltr' : undefined}
+                    className={`px-4 py-3 leading-6 text-[var(--mahva-text)] sm:col-span-8 ${
+                      row.ltr ? 'text-right font-mono text-xs' : ''
+                    }`}
+                  >
+                    {row.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          {/* 3. دیدگاه‌ها */}
+          <section id="section-reviews" className="scroll-mt-[156px] lg:scroll-mt-[204px] py-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base sm:text-lg font-black text-[var(--mahva-text)]">
+                دیدگاه‌های مشتریان ({product.reviews.length.toLocaleString('fa-IR')})
+              </h2>
+              {product.reviews_count > 0 && (
+                <span className="flex items-center gap-1 text-xs font-bold tabular-nums text-amber-600">
+                  <Star className="size-4 fill-amber-400 text-amber-400" aria-hidden="true" />
+                  میانگین امتیاز: {product.rating_avg.toLocaleString('fa-IR')} از ۵
+                </span>
+              )}
+            </div>
+
+            {user ? (
+              <form onSubmit={handleReviewSubmit} className="rounded-2xl bg-[var(--mahva-surface)] p-4 space-y-3 text-xs">
+                <div className="font-bold">ثبت دیدگاه جدید شما</div>
+                <div className="flex items-center gap-3">
+                  <label htmlFor="review-rating">امتیاز:</label>
+                  <select
+                    id="review-rating"
+                    value={rating}
+                    onChange={(e) => setRating(Number(e.target.value))}
+                    className="rounded-lg border border-[var(--mahva-border)] bg-white px-2 py-1"
+                  >
+                    {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n.toLocaleString('fa-IR')} ستاره</option>)}
+                  </select>
+                </div>
+                <textarea
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  aria-label="متن دیدگاه"
+                  placeholder="تجربه خود از این محصول را بنویسید…"
+                  rows={3}
+                  required
+                  className="w-full rounded-xl border border-[var(--mahva-border)] bg-white p-3 text-xs"
+                />
+                <button
+                  type="submit"
+                  disabled={submittingReview}
+                  className="rounded-xl bg-[var(--mahva-primary)] px-4 py-2 font-bold text-white cursor-pointer"
+                >
+                  {submittingReview ? 'در حال ثبت…' : 'ارسال دیدگاه'}
+                </button>
+              </form>
+            ) : (
+              <div className="rounded-xl bg-[var(--mahva-surface)] p-3.5 text-xs text-[var(--mahva-muted)]">
+                برای ثبت دیدگاه ابتدا <Link href="/auth" className="font-bold text-[var(--mahva-primary)] underline">وارد حساب کاربری</Link> شوید.
+              </div>
+            )}
+
+            <div className="space-y-3 text-xs">
+              {product.reviews.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-[var(--mahva-border)] py-6 text-center text-[var(--mahva-muted)]">
+                  هنوز دیدگاهی برای این محصول ثبت نشده است.
+                </p>
+              ) : (
+                product.reviews.map((r) => (
                   <div key={r.id} className="rounded-2xl border border-[var(--mahva-border)] p-4 space-y-1.5">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold">{r.user_name}</span>
+                        <span className="font-bold text-[var(--mahva-text)]">{r.user_name}</span>
                         {r.skin_type && (
                           <span className="rounded bg-[var(--mahva-primary-light)] px-2 py-0.5 text-[10px] font-bold text-[var(--mahva-primary)]">
                             {r.skin_type}
@@ -445,12 +550,12 @@ export default function ProductDetailPage() {
                       </div>
                       <span className="font-bold tabular-nums text-amber-500">{r.rating.toLocaleString('fa-IR')} ★</span>
                     </div>
-                    <p className="text-[var(--mahva-muted)]">{r.comment}</p>
+                    <p className="leading-6 text-[var(--mahva-muted)]">{r.comment}</p>
                   </div>
-                ))}
-              </div>
+                ))
+              )}
             </div>
-          )}
+          </section>
         </div>
       </div>
 

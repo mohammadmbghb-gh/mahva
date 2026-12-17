@@ -16,7 +16,7 @@ function findCategoryName(nodes: CategoryNode[], slug: string): string | null {
 export default async function CategoryPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const decodedSlug = decodeURIComponent(slug)
-  const tree = await apiRequest<CategoryNode[]>('catalog/categories/').catch(() => [])
+  const tree = await apiRequest<CategoryNode[]>('catalog/categories/', { revalidate: 300 }).catch(() => [])
   const title = findCategoryName(tree, decodedSlug) || 'محصولات دسته‌بندی'
 
   return (

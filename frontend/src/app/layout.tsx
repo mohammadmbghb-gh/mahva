@@ -4,6 +4,7 @@ import './globals.css'
 import { StoreProvider } from '@/context/StoreContext'
 import { Header } from '@/components/Header'
 import { Footer } from '@/components/Footer'
+import { apiRequest, type CategoryNode } from '@/lib/api'
 
 const vazirmatn = localFont({
   src: [
@@ -31,9 +32,10 @@ export const viewport: Viewport = {
   themeColor: '#3a6b5c',
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const categories = await apiRequest<CategoryNode[]>('catalog/categories/', { revalidate: 300 }).catch(() => [])
   return (
-    <html lang="fa" dir="rtl" className={vazirmatn.variable}>
+    <html lang="fa" dir="rtl" data-scroll-behavior="smooth" className={vazirmatn.variable}>
       <body>
         <a
           href="#main-content"
@@ -42,7 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           پرش به محتوای اصلی
         </a>
         <StoreProvider>
-          <Header />
+          <Header initialCategories={categories} />
           <main id="main-content" tabIndex={-1} className="min-h-[65vh] outline-none">
             {children}
           </main>

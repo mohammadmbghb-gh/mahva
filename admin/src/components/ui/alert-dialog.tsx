@@ -23,7 +23,7 @@ function AlertDialogContent({ className, children, ...props }: React.ComponentPr
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Content
         className={cn(
-          'fixed left-1/2 top-1/2 z-50 w-full max-w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border-soft bg-[#27282e] shadow-[0_30px_80px_rgba(0,0,0,.55)] anim-pop outline-none p-6',
+          'fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-[420px] max-h-[90vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border-soft bg-[#27282e] shadow-[0_30px_80px_rgba(0,0,0,.55)] anim-pop outline-none p-5 sm:p-6',
           className,
         )}
         {...props}

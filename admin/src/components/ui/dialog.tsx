@@ -22,7 +22,7 @@ function DialogContent({ className, children, ...props }: React.ComponentProps<t
       <DialogOverlay />
       <DialogPrimitive.Content
         className={cn(
-          'fixed left-1/2 top-1/2 z-50 w-full max-w-[640px] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border-soft bg-[#27282e] shadow-[0_30px_80px_rgba(0,0,0,.55)] anim-pop outline-none',
+          'fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-[640px] max-h-[90vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border-soft bg-[#27282e] p-5 sm:p-6 shadow-[0_30px_80px_rgba(0,0,0,.55)] anim-pop outline-none',
           className,
         )}
         {...props}
@@ -33,13 +33,20 @@ function DialogContent({ className, children, ...props }: React.ComponentProps<t
   )
 }
 
-const DialogTitle = DialogPrimitive.Title
+function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
+  return (
+    <DialogPrimitive.Title
+      className={cn('text-base font-bold text-foreground', className)}
+      {...props}
+    />
+  )
+}
 const DialogDescription = DialogPrimitive.Description
 
 function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
-      className={cn('flex flex-col space-y-1.5 text-start pb-3 border-b border-border-soft', className)}
+      className={cn('flex flex-col space-y-1.5 text-start pb-3 mb-4 border-b border-border-soft', className)}
       {...props}
     />
   )

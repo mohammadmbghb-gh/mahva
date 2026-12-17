@@ -55,12 +55,14 @@ textarea {
   outline-offset: 2px;
 }
 
-h1,
-h2,
-h3,
-h4,
-[id] {
-  scroll-margin-top: 7rem;
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4,
+  [id] {
+    scroll-margin-top: 9rem;
+  }
 }
 
 .tabular-nums {

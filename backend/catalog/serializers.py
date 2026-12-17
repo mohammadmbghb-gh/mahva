@@ -124,21 +124,31 @@ class ProductListSerializer(serializers.ModelSerializer):
         ]
 
     def get_primary_image(self, obj) -> str:
-        img = obj.images.filter(is_primary=True).first() or obj.images.first()
-        return img.image_url if img else ''
+        images = list(obj.images.all())
+        primary = next((img for img in images if img.is_primary), None) or (images[0] if images else None)
+        return primary.image_url if primary else ''
 
     def get_default_variant(self, obj):
-        v = obj.variants.filter(is_default=True).first() or obj.variants.first()
+        variants = list(obj.variants.all())
+        v = next((item for item in variants if item.is_default), None) or (variants[0] if variants else None)
         return ProductVariantSerializer(v).data if v else None
 
+    def _approved_reviews(self, obj):
+        return [r for r in obj.reviews.all() if r.is_approved]
+
     def get_rating_avg(self, obj) -> float:
-        agg = obj.reviews.filter(is_approved=True).aggregate(avg=Avg('rating'))
-        return round(float(agg['avg'] or 4.8), 1)
+        approved = self._approved_reviews(obj)
+        if not approved:
+            return 4.8
+        return round(sum(r.rating for r in approved) / len(approved), 1)
 
     def get_reviews_count(self, obj) -> int:
-        return obj.reviews.filter(is_approved=True).count()
+        return len(self._approved_reviews(obj))
 
     def get_is_wishlisted(self, obj) -> bool:
+        wishlisted_ids = self.context.get('wishlisted_ids')
+        if wishlisted_ids is not None:
+            return obj.id in wishlisted_ids
         request = self.context.get('request')
         if not request or not request.user or not request.user.is_authenticated:
             return False
@@ -157,8 +167,8 @@ class ProductDetailSerializer(ProductListSerializer):
         ]
 
     def get_reviews(self, obj):
-        qs = obj.reviews.filter(is_approved=True)
-        return ReviewSerializer(qs, many=True).data
+        approved = [r for r in obj.reviews.all() if r.is_approved]
+        return ReviewSerializer(approved, many=True).data
 
 
 class AdminProductVariantInputSerializer(serializers.Serializer):

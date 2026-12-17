@@ -20,13 +20,13 @@ import { apiRequest, formatToman, type CategoryNode, type ProductSummary } from 
 import { useStore } from '@/context/StoreContext'
 import { MahvaLogo } from './MahvaLogo'
 
-export function Header() {
+export function Header({ initialCategories = [] }: { initialCategories?: CategoryNode[] }) {
   const router = useRouter()
   const { cart, cartCount, cartSubtotal, removeFromCart, user } = useStore()
 
-  const [categories, setCategories] = useState<CategoryNode[]>([])
+  const [categories, setCategories] = useState<CategoryNode[]>(initialCategories)
   const [megaOpen, setMegaOpen] = useState(false)
-  const [activeRootId, setActiveRootId] = useState<number | null>(null)
+  const [activeRootId, setActiveRootId] = useState<number | null>(initialCategories[0]?.id ?? null)
   const [cartOpen, setCartOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
@@ -78,13 +78,14 @@ export function Header() {
   }, [mobileMenuOpen])
 
   useEffect(() => {
+    if (initialCategories.length > 0) return
     apiRequest<CategoryNode[]>('catalog/categories/')
       .then((data) => {
         setCategories(data)
         if (data[0]) setActiveRootId(data[0].id)
       })
       .catch(() => {})
-  }, [])
+  }, [initialCategories.length])
 
   useEffect(() => {
     const trimmed = query.trim()
@@ -394,9 +395,6 @@ export function Header() {
               <Sparkles className="size-3.5" aria-hidden="true" />
               شگفت‌انگیزهای مهوا
             </Link>
-            <Link href="/category/skincare" className="py-3 hover:text-[var(--mahva-primary)]">مراقبت پوست</Link>
-            <Link href="/category/makeup" className="py-3 hover:text-[var(--mahva-primary)]">لوازم آرایشی</Link>
-            <Link href="/category/fragrance" className="py-3 hover:text-[var(--mahva-primary)]">عطر و اسپری</Link>
             <Link href="/panel?tab=skin" className="py-3 hover:text-[var(--mahva-primary)]">پیشنهاد بر اساس نوع پوست</Link>
             <Link href="/about" className="py-3 hover:text-[var(--mahva-primary)]">درباره مهوا</Link>
           </div>
