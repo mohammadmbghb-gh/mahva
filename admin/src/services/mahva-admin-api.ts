@@ -62,6 +62,7 @@ export interface AdminProduct {
   description: string
   ingredients: string
   how_to_use: string
+  expiry_date?: string
   texture: string
   skin_types: number[]
   concerns: number[]

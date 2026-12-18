@@ -216,82 +216,138 @@ export default function ProductDetailPage() {
 
         {/* Info & Variants */}
         <div className="lg:col-span-4 space-y-4">
-          <div className="flex items-center gap-2 text-xs">
-            <Link href={`/products?brand=${product.brand_slug}`} className="rounded-lg bg-[var(--mahva-primary-light)] px-2.5 py-1 font-bold text-[var(--mahva-primary)]">
-              برند {product.brand_name}
-            </Link>
-            <span className="text-[var(--mahva-muted)]">بافت: {product.texture_display}</span>
-          </div>
-
           <h1 className="text-lg font-black leading-7 text-[var(--mahva-text)]">{product.title}</h1>
 
-          <p className="text-xs leading-6 text-[var(--mahva-muted)]">{product.short_description}</p>
-
-          {/* Variants Selector */}
-          {product.variants.length > 0 && (
-            <div className="space-y-2 border-t border-[var(--mahva-border)] pt-3">
-              <div className="text-xs font-bold">
-                انتخاب {product.variants.some((x) => x.color_hex) ? 'رنگ / شید' : 'حجم / مدل'}:{' '}
-                <span className="text-[var(--mahva-primary)]">{v?.title}</span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {product.variants.map((item) => {
-                  const active = v?.id === item.id
-                  const itemOut = item.stock <= 0
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedVariant(item)
-                        setQty((q) => Math.max(1, Math.min(q, item.stock || 1)))
-                      }}
-                      aria-pressed={active}
-                      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs transition-colors cursor-pointer ${
-                        active
-                          ? 'border-[var(--mahva-primary)] bg-[var(--mahva-primary-light)] font-bold text-[var(--mahva-primary)]'
-                          : itemOut
-                            ? 'border-[var(--mahva-border)] opacity-60 hover:border-[var(--mahva-primary)]'
-                            : 'border-[var(--mahva-border)] hover:border-[var(--mahva-primary)]'
-                      }`}
-                    >
-                      {item.color_hex && (
-                        <span className="size-4 rounded-full border border-black/20" style={{ backgroundColor: item.color_hex }} />
-                      )}
-                      <span>{item.title}</span>
-                      {itemOut && <span className="text-[10px] text-[var(--mahva-danger)]">(ناموجود)</span>}
-                    </button>
-                  )
-                })}
-              </div>
+          {product.concerns.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-[var(--mahva-muted)]">کاربرد:</span>
+              {product.concerns.map((c) => (
+                <span key={c.id} className="rounded-md border border-[var(--mahva-border)] px-2 py-0.5 text-[11px]">
+                  {c.name}
+                </span>
+              ))}
             </div>
           )}
 
-          {/* Skin Types & Concerns */}
-          {(product.skin_types.length > 0 || product.concerns.length > 0) && (
+          {/* Skin Types */}
+          {product.skin_types.length > 0 && (
             <div className="space-y-2 border-t border-[var(--mahva-border)] pt-3 text-xs">
-              {product.skin_types.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[var(--mahva-muted)]">مناسب برای:</span>
-                  {product.skin_types.map((st) => (
-                    <span key={st.id} className="rounded-md bg-[var(--mahva-surface)] px-2 py-0.5 font-semibold text-[var(--mahva-primary)]">
-                      {st.name}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {product.concerns.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[var(--mahva-muted)]">کاربرد:</span>
-                  {product.concerns.map((c) => (
-                    <span key={c.id} className="rounded-md border border-[var(--mahva-border)] px-2 py-0.5 text-[11px]">
-                      {c.name}
-                    </span>
-                  ))}
-                </div>
-              )}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[var(--mahva-muted)]">مناسب برای:</span>
+                {product.skin_types.map((st) => (
+                  <span key={st.id} className="rounded-md bg-[var(--mahva-surface)] px-2 py-0.5 font-semibold text-[var(--mahva-primary)]">
+                    {st.name}
+                  </span>
+                ))}
+              </div>
             </div>
           )}
+
+          {/* Ordered Product Details: برند -> بافت -> حجم -> تاریخ انقضا -> کشور سازنده */}
+          <div className="space-y-2.5 border-t border-[var(--mahva-border)] pt-3 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="text-[var(--mahva-muted)]">برند:</span>
+              <Link href={`/products?brand=${product.brand_slug}`} className="rounded-lg bg-[var(--mahva-primary-light)] px-2.5 py-0.5 font-bold text-[var(--mahva-primary)]">
+                {product.brand_name}
+              </Link>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-[var(--mahva-muted)]">بافت:</span>
+              <span className="font-semibold text-[var(--mahva-text)]">{product.texture_display}</span>
+            </div>
+
+            {product.variants.length > 0 && !product.variants.some((x) => x.color_hex) && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-[var(--mahva-muted)]">حجم:</span>
+                  <span className="font-bold text-[var(--mahva-primary)]">{v?.title}</span>
+                </div>
+                {product.variants.length > 1 && (
+                  <div className="flex flex-wrap gap-2">
+                    {product.variants.map((item) => {
+                      const active = v?.id === item.id
+                      const itemOut = item.stock <= 0
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedVariant(item)
+                            setQty((q) => Math.max(1, Math.min(q, item.stock || 1)))
+                          }}
+                          aria-pressed={active}
+                          className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs transition-colors cursor-pointer ${
+                            active
+                              ? 'border-[var(--mahva-primary)] bg-[var(--mahva-primary-light)] font-bold text-[var(--mahva-primary)]'
+                              : itemOut
+                                ? 'border-[var(--mahva-border)] opacity-60 hover:border-[var(--mahva-primary)]'
+                                : 'border-[var(--mahva-border)] hover:border-[var(--mahva-primary)]'
+                          }`}
+                        >
+                          <span>{item.title}</span>
+                          {itemOut && <span className="text-[10px] text-[var(--mahva-danger)]">(ناموجود)</span>}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
+              <span className="text-[var(--mahva-muted)]">تاریخ انقضا:</span>
+              <span className="font-semibold text-[var(--mahva-text)] tabular-nums">
+                {product.expiry_date || 'ثبت نشده'}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-[var(--mahva-muted)]">کشور سازنده:</span>
+              <span className="font-semibold text-[var(--mahva-text)]">
+                {product.brand_country || 'نامشخص'}
+              </span>
+            </div>
+
+            {product.variants.some((x) => x.color_hex) && (
+              <div className="space-y-2 border-t border-[var(--mahva-border)] pt-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-[var(--mahva-muted)]">انتخاب رنگ / شید:</span>
+                  <span className="font-bold text-[var(--mahva-primary)]">{v?.title}</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {product.variants.map((item) => {
+                    const active = v?.id === item.id
+                    const itemOut = item.stock <= 0
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedVariant(item)
+                          setQty((q) => Math.max(1, Math.min(q, item.stock || 1)))
+                        }}
+                        aria-pressed={active}
+                        className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs transition-colors cursor-pointer ${
+                          active
+                            ? 'border-[var(--mahva-primary)] bg-[var(--mahva-primary-light)] font-bold text-[var(--mahva-primary)]'
+                            : itemOut
+                              ? 'border-[var(--mahva-border)] opacity-60 hover:border-[var(--mahva-primary)]'
+                              : 'border-[var(--mahva-border)] hover:border-[var(--mahva-primary)]'
+                        }`}
+                      >
+                        {item.color_hex && (
+                          <span className="size-4 rounded-full border border-black/20" style={{ backgroundColor: item.color_hex }} />
+                        )}
+                        <span>{item.title}</span>
+                        {itemOut && <span className="text-[10px] text-[var(--mahva-danger)]">(ناموجود)</span>}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Buy Box (الهام از باکس خرید انتخاب سنتر) */}

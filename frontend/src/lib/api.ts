@@ -61,8 +61,10 @@ export interface ProductSummary {
   brand: number
   brand_name: string
   brand_slug: string
+  brand_country?: string
   short_description: string
   texture: string
+  expiry_date?: string
   is_featured: boolean
   is_special_offer: boolean
   sales_count: number

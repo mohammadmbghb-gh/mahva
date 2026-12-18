@@ -73,6 +73,7 @@ export default function ProductsPage() {
   const [shortDesc, setShortDesc] = useState('')
   const [ingredients, setIngredients] = useState('')
   const [howToUse, setHowToUse] = useState('')
+  const [expiryDate, setExpiryDate] = useState('')
   const [imageUrl, setImageUrl] = useState(IMAGE_PRESETS[0].url)
   const [extraImages, setExtraImages] = useState<AdminProductImage[]>([])
   const [variants, setVariants] = useState<VariantDraft[]>([makeEmptyVariant(true)])
@@ -116,6 +117,7 @@ export default function ProductsPage() {
     setShortDesc('')
     setIngredients('')
     setHowToUse('')
+    setExpiryDate('')
     setImageUrl(IMAGE_PRESETS[0].url)
     setExtraImages([])
     setVariants([makeEmptyVariant(true)])
@@ -145,6 +147,7 @@ export default function ProductsPage() {
     setShortDesc(p.short_description)
     setIngredients(p.ingredients)
     setHowToUse(p.how_to_use)
+    setExpiryDate(p.expiry_date || '')
     const primary = p.images.find((img) => img.is_primary) || p.images[0]
     setImageUrl(primary?.image_url || IMAGE_PRESETS[0].url)
     setExtraImages(p.images.filter((img) => img !== primary))
@@ -209,6 +212,7 @@ export default function ProductsPage() {
       short_description: shortDesc,
       ingredients,
       how_to_use: howToUse,
+      expiry_date: expiryDate,
       is_special_offer: isSpecialOffer,
       is_featured: isFeatured,
       is_active: isActive,
@@ -438,6 +442,10 @@ export default function ProductsPage() {
               <div className="space-y-1 sm:col-span-2">
                 <label className="text-grey-2">نحوه مصرف</label>
                 <Input value={howToUse} onChange={(e) => setHowToUse(e.target.value)} />
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <label className="text-grey-2">تاریخ انقضا (مثلاً ۱۴۰۷/۰۶)</label>
+                <Input value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} placeholder="مثلاً ۱۴۰۷/۰۶ یا 2028/09" />
               </div>
 
               <div className="flex flex-wrap gap-4 sm:col-span-2 pt-1">

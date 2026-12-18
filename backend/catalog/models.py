@@ -86,6 +86,7 @@ class Product(models.Model):
     description = models.TextField(blank=True)
     ingredients = models.TextField(blank=True, verbose_name='ترکیبات مؤثر')
     how_to_use = models.TextField(blank=True, verbose_name='نحوه مصرف')
+    expiry_date = models.CharField(max_length=60, blank=True, verbose_name='تاریخ انقضا')
     texture = models.CharField(max_length=20, choices=TEXTURE_CHOICES, default='cream')
     skin_types = models.ManyToManyField(SkinTypeTag, blank=True, related_name='products')
     concerns = models.ManyToManyField(SkinConcern, blank=True, related_name='products')

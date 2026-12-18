@@ -104,6 +104,7 @@ class ProductListSerializer(serializers.ModelSerializer):
     category_slug = serializers.CharField(source='category.slug', read_only=True)
     brand_name = serializers.CharField(source='brand.name', read_only=True)
     brand_slug = serializers.CharField(source='brand.slug', read_only=True)
+    brand_country = serializers.CharField(source='brand.country', read_only=True)
     primary_image = serializers.SerializerMethodField()
     default_variant = serializers.SerializerMethodField()
     variants = ProductVariantSerializer(many=True, read_only=True)
@@ -117,8 +118,8 @@ class ProductListSerializer(serializers.ModelSerializer):
         model = Product
         fields = [
             'id', 'title', 'slug', 'category', 'category_name', 'category_slug',
-            'brand', 'brand_name', 'brand_slug', 'short_description', 'texture',
-            'is_featured', 'is_special_offer', 'sales_count',
+            'brand', 'brand_name', 'brand_slug', 'brand_country', 'short_description', 'texture',
+            'expiry_date', 'is_featured', 'is_special_offer', 'sales_count',
             'primary_image', 'default_variant', 'variants', 'skin_types', 'concerns',
             'rating_avg', 'reviews_count', 'is_wishlisted',
         ]
@@ -212,7 +213,7 @@ class AdminProductSerializer(serializers.ModelSerializer):
         model = Product
         fields = [
             'id', 'title', 'slug', 'category', 'category_name', 'brand', 'brand_name',
-            'short_description', 'description', 'ingredients', 'how_to_use', 'texture',
+            'short_description', 'description', 'ingredients', 'how_to_use', 'expiry_date', 'texture',
             'skin_types', 'concerns', 'is_featured', 'is_special_offer', 'is_active',
             'sales_count', 'created_at', 'variants', 'images', 'variants_input', 'images_input',
         ]
